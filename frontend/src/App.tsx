@@ -1,0 +1,323 @@
+import { useMemo, useState } from "react";
+import { products, type Product } from "./products";
+
+type Cart = Record<number, number>;
+
+const categories = ["All", "Face", "Lips", "Eyes", "Tools"] as const;
+type CategoryFilter = (typeof categories)[number];
+
+function BagIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+      <path
+        d="M5 8.5h14l1 12H4l1-12Z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M9 9V6a3 3 0 0 1 6 0v3"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function SearchIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+      <circle cx="10.8" cy="10.8" r="6.3" stroke="currentColor" strokeWidth="1.5" />
+      <path d="m15.5 15.5 4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function ProductCard({
+  product,
+  onAdd,
+}: {
+  product: Product;
+  onAdd: (product: Product) => void;
+}) {
+  return (
+    <article className="product-card">
+      <div className={`product-image ${product.tone}`}>
+        <img src={product.image} alt={product.imageAlt} loading="lazy" />
+        {product.badge && <span className="product-badge">{product.badge}</span>}
+        <button
+          className="quick-add"
+          type="button"
+          aria-label={`Add ${product.name} to bag`}
+          onClick={() => onAdd(product)}
+        >
+          <span aria-hidden="true">+</span>
+          <span className="quick-add-label">Add to bag</span>
+        </button>
+      </div>
+      <div className="product-info">
+        <div>
+          <p className="product-category">{product.category}</p>
+          <h3>{product.name}</h3>
+          <p className="product-description">{product.description}</p>
+        </div>
+        <span className="product-price">${product.price.toFixed(2)}</span>
+      </div>
+    </article>
+  );
+}
+
+function App() {
+  const [activeCategory, setActiveCategory] = useState<CategoryFilter>("All");
+  const [search, setSearch] = useState("");
+  const [cart, setCart] = useState<Cart>({});
+  const [cartOpen, setCartOpen] = useState(false);
+  const [newsletterJoined, setNewsletterJoined] = useState(false);
+
+  const filteredProducts = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return products.filter((product) => {
+      const matchesCategory =
+        activeCategory === "All" || product.category === activeCategory;
+      const matchesSearch =
+        !query ||
+        `${product.name} ${product.description} ${product.category}`.toLowerCase().includes(query);
+      return matchesCategory && matchesSearch;
+    });
+  }, [activeCategory, search]);
+
+  const cartItems = products.filter((product) => cart[product.id]);
+  const itemCount = Object.values(cart).reduce((total, quantity) => total + quantity, 0);
+  const subtotal = cartItems.reduce(
+    (total, product) => total + product.price * cart[product.id],
+    0,
+  );
+
+  function addToCart(product: Product) {
+    setCart((current) => ({ ...current, [product.id]: (current[product.id] ?? 0) + 1 }));
+    setCartOpen(true);
+  }
+
+  function updateQuantity(productId: number, amount: number) {
+    setCart((current) => {
+      const nextQuantity = (current[productId] ?? 0) + amount;
+      if (nextQuantity <= 0) {
+        const next = { ...current };
+        delete next[productId];
+        return next;
+      }
+      return { ...current, [productId]: nextQuantity };
+    });
+  }
+
+  return (
+    <>
+      <div className="announcement">
+        A little something for your first order — enjoy 10% off with <strong>HELLOVELLise</strong>
+      </div>
+      <header className="site-header">
+        <a className="wordmark" href="#home" aria-label="Vellise home">
+          vellise<span>.</span>
+        </a>
+        <nav className="main-nav" aria-label="Main navigation">
+          <a href="#shop">Shop all</a>
+          <a href="#shop" onClick={() => setActiveCategory("Face")}>Face</a>
+          <a href="#shop" onClick={() => setActiveCategory("Lips")}>Lips</a>
+          <a href="#story">Our story</a>
+        </nav>
+        <div className="header-actions">
+          <label className="search-control">
+            <SearchIcon />
+            <span className="visually-hidden">Search products</span>
+            <input
+              type="search"
+              placeholder="Search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </label>
+          <button
+            className="bag-button"
+            type="button"
+            aria-label={`Open shopping bag, ${itemCount} items`}
+            onClick={() => setCartOpen(true)}
+          >
+            <BagIcon />
+            <span>Bag</span>
+            <span className="bag-count">{itemCount}</span>
+          </button>
+        </div>
+      </header>
+
+      <main>
+        <section className="hero" id="home">
+          <div className="hero-copy">
+            <p className="eyebrow"><span /> Beauty, in your own light</p>
+            <h1>Feel good<br />in your <em>own skin.</em></h1>
+            <p className="hero-description">
+              Thoughtful beauty essentials made to meet you where you are — and celebrate every
+              shade of you.
+            </p>
+            <a className="button button-dark" href="#shop">
+              Find your favorites <span aria-hidden="true">↗</span>
+            </a>
+            <div className="hero-note">
+              <span className="sparkle" aria-hidden="true">✳</span>
+              <span>Made for real life.<br /><strong>And all the moments in it.</strong></span>
+            </div>
+          </div>
+          <div className="hero-art" role="img" aria-label="Model wearing natural, radiant makeup">
+            <div className="hero-art-image" />
+            <div className="hero-sticker">
+              <span>GOOD SKIN</span>
+              <span>GOOD MOOD</span>
+              <span className="sticker-star">✳</span>
+            </div>
+            <div className="hero-caption">A softer kind of beauty ritual.</div>
+          </div>
+          <span className="hero-index">01 — 03</span>
+        </section>
+
+        <section className="values-strip" aria-label="Our values">
+          <span>Beauty for every body</span><i>✳</i>
+          <span>Kind to your skin</span><i>✳</i>
+          <span>Made to feel like you</span><i>✳</i>
+          <span>Beauty for every body</span>
+        </section>
+
+        <section className="shop-section" id="shop">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow"><span /> The good stuff</p>
+              <h2>Your everyday,<br /><em>made lovely.</em></h2>
+            </div>
+            <p className="section-intro">
+              Easy-to-love essentials for the version of you that feels most like you.
+            </p>
+          </div>
+          <div className="shop-toolbar">
+            <div className="category-tabs" aria-label="Filter products by category">
+              {categories.map((category) => (
+                <button
+                  type="button"
+                  key={category}
+                  className={category === activeCategory ? "category-tab active" : "category-tab"}
+                  aria-pressed={category === activeCategory}
+                  onClick={() => setActiveCategory(category)}
+                >
+                  {category}
+                </button>
+              ))}
+            </div>
+            <span className="result-count">{filteredProducts.length} little favorites</span>
+          </div>
+          {filteredProducts.length > 0 ? (
+            <div className="product-grid">
+              {filteredProducts.map((product) => (
+                <ProductCard key={product.id} product={product} onAdd={addToCart} />
+              ))}
+            </div>
+          ) : (
+            <div className="empty-results">
+              <span aria-hidden="true">✳</span>
+              <p>No little favorites found. Try another search.</p>
+              <button type="button" onClick={() => { setSearch(""); setActiveCategory("All"); }}>
+                Clear filters
+              </button>
+            </div>
+          )}
+        </section>
+
+        <section className="story-section" id="story">
+          <div className="story-image" role="img" aria-label="A calm, sunlit beauty ritual" />
+          <div className="story-copy">
+            <p className="eyebrow"><span /> A little about us</p>
+            <h2>Beauty should<br />feel like <em>you.</em></h2>
+            <p>
+              We believe the best beauty routine is the one that makes you feel at home in your
+              skin. So we make thoughtful, uncomplicated essentials for every shade and every day.
+            </p>
+            <a className="text-link" href="#shop">Get to know Vellise <span aria-hidden="true">↗</span></a>
+          </div>
+        </section>
+
+        <section className="newsletter">
+          <span className="newsletter-flower" aria-hidden="true">✳</span>
+          <p className="eyebrow">A note from us</p>
+          <h2>Good things, <em>in your inbox.</em></h2>
+          <p>Fresh favorites, little rituals, and 10% off your first order.</p>
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            setNewsletterJoined(true);
+          }}>
+            <label className="visually-hidden" htmlFor="newsletter-email">Your email address</label>
+            <input id="newsletter-email" type="email" placeholder="Your email address" required disabled={newsletterJoined} />
+            <button type="submit" aria-label="Subscribe to the newsletter" disabled={newsletterJoined}>
+              {newsletterJoined ? "You're on the list" : "Join us"} {!newsletterJoined && <span aria-hidden="true">↗</span>}
+            </button>
+          </form>
+          <small>{newsletterJoined ? "Thanks for joining us. Lovely things are on their way." : "By subscribing, you agree to receive lovely things from Vellise."}</small>
+        </section>
+      </main>
+
+      <footer className="site-footer">
+        <a className="wordmark" href="#home">vellise<span>.</span></a>
+        <p>Beauty in every shade. © {new Date().getFullYear()} Vellise.</p>
+        <a href="#home">Back to the top ↑</a>
+      </footer>
+
+      {cartOpen && (
+        <div className="drawer-layer" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setCartOpen(false);
+        }}>
+          <aside className="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title">
+            <div className="drawer-header">
+              <div>
+                <p className="eyebrow">Your little lineup</p>
+                <h2 id="cart-title">Your bag <span>({itemCount})</span></h2>
+              </div>
+              <button className="close-button" type="button" aria-label="Close bag" onClick={() => setCartOpen(false)}>×</button>
+            </div>
+            {cartItems.length > 0 ? (
+              <>
+                <div className="cart-list">
+                  {cartItems.map((product) => (
+                    <div className="cart-item" key={product.id}>
+                      <img src={product.image} alt="" />
+                      <div className="cart-item-details">
+                        <h3>{product.name}</h3>
+                        <span>${product.price.toFixed(2)}</span>
+                        <div className="quantity-control" aria-label={`Quantity of ${product.name}`}>
+                          <button type="button" aria-label="Remove one" onClick={() => updateQuantity(product.id, -1)}>−</button>
+                          <span>{cart[product.id]}</span>
+                          <button type="button" aria-label="Add one" onClick={() => updateQuantity(product.id, 1)}>+</button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="cart-summary">
+                  <div><span>Subtotal</span><strong>${subtotal.toFixed(2)}</strong></div>
+                  <p>Shipping and taxes calculated at checkout.</p>
+                  <button className="button button-dark checkout-button" type="button" disabled>
+                    Checkout <span aria-hidden="true">↗</span>
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="empty-cart">
+                <span aria-hidden="true">✳</span>
+                <h3>Your bag is taking a little break.</h3>
+                <p>Find something lovely to bring home.</p>
+                <button className="button button-dark" type="button" onClick={() => setCartOpen(false)}>Explore the good stuff</button>
+              </div>
+            )}
+          </aside>
+        </div>
+      )}
+    </>
+  );
+}
+
+export default App;
