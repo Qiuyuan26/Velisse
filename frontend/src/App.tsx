@@ -136,7 +136,6 @@ function App() {
           <a href="#shop">Shop all</a>
           <a href="#shop" onClick={() => setActiveCategory("Face")}>Face</a>
           <a href="#shop" onClick={() => setActiveCategory("Lips")}>Lips</a>
-          <a href="#story">Our story</a>
         </nav>
         <div className="header-actions">
           <button
@@ -190,16 +189,28 @@ function App() {
               <span>Made for real life.<br /><strong>And all the moments in it.</strong></span>
             </div>
           </div>
-          <div className="hero-art" role="img" aria-label="Model wearing natural, radiant makeup">
-            <div className="hero-art-image" />
-            <div className="hero-sticker">
-              <span>GOOD SKIN</span>
-              <span>GOOD MOOD</span>
-              <span className="sticker-star">✳</span>
+
+          <div className="hero-visual" aria-hidden="true">
+            <div className="visual-stage">
+              <div className="visual-card visual-card-large">
+                <img
+                  src="/images/bg.jpg"
+                  alt=""
+                />
+              </div>
+              <div className="visual-card visual-card-small">
+                <img
+                  src="/images/bg.jpg"
+                  alt=""
+                />
+                <div className="small-card-copy">
+                  <span>Glow</span>
+                  <strong>Soft pink</strong>
+                </div>
+              </div>
             </div>
-            <div className="hero-caption">A softer kind of beauty ritual.</div>
+            <div className="visual-chip">Hydrating finish</div>
           </div>
-          <span className="hero-index">01 — 03</span>
         </section>
 
         <section className="values-strip" aria-label="Our values">
@@ -250,19 +261,6 @@ function App() {
               </button>
             </div>
           )}
-        </section>
-
-        <section className="story-section" id="story">
-          <div className="story-image" role="img" aria-label="A calm, sunlit beauty ritual" />
-          <div className="story-copy">
-            <p className="eyebrow"><span /> A little about us</p>
-            <h2>Beauty should<br />feel like <em>you.</em></h2>
-            <p>
-              We believe the best beauty routine is the one that makes you feel at home in your
-              skin. So we make thoughtful, uncomplicated essentials for every shade and every day.
-            </p>
-            <a className="text-link" href="#shop">Get to know Vellise <span aria-hidden="true">↗</span></a>
-          </div>
         </section>
 
         <section className="newsletter">
