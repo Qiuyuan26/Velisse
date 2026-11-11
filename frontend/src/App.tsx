@@ -3,7 +3,16 @@ import { products, type Product } from "./products";
 
 type Cart = Record<number, number>;
 
-const categories = ["All", "Face", "Lips", "Eyes", "Tools"] as const;
+const categories = [
+  "All",
+  "Face",
+  "Lips",
+  "Eyeshadow",
+  "Eyeliner",
+  "Mascara",
+  "Lash Clusters",
+  "Tools",
+] as const;
 type CategoryFilter = (typeof categories)[number];
 
 function BagIcon() {
