@@ -54,7 +54,8 @@ button { color: inherit; }
   height: 78px;
   padding: 0 6.1%;
   display: grid;
-  grid-template-columns: 1fr 2fr 1fr;
+  grid-template-columns: auto 1fr auto;
+  column-gap: clamp(18px, 3vw, 42px);
   align-items: center;
   background: var(--paper);
   border-bottom: 1px solid rgba(41, 35, 31, .06);
@@ -67,7 +68,17 @@ button { color: inherit; }
 .main-nav a, .header-actions { font-size: 11px; }
 .main-nav a { transition: color .2s ease; }
 .main-nav a:hover, .site-footer a:hover { color: #a56d66; }
-.header-actions { display: flex; justify-content: flex-end; align-items: center; gap: 25px; }
+.header-actions { display: flex; justify-content: flex-end; align-items: center; gap: 17px; }
+.account-button {
+  padding: 7px 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  font-size: 10px;
+}
+.account-button span { padding: 0 2px; color: #b19d92; }
+.account-button:hover { color: #a56d66; }
 .search-control { display: flex; align-items: center; gap: 8px; }
 .search-control svg, .bag-button svg { width: 17px; height: 17px; }
 .search-control input {
@@ -304,8 +315,40 @@ h1, h2, h3, p { margin-top: 0; }
 .empty-cart h3 { max-width: 250px; margin-bottom: 7px; font-family: var(--serif); font-size: 21px; font-weight: 500; }
 .empty-cart p { margin-bottom: 20px; color: #92867d; font-size: 10px; }
 
+.account-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(33, 27, 24, .42);
+}
+.account-dialog {
+  position: relative;
+  width: min(420px, 100%);
+  padding: 40px;
+  background: var(--paper);
+  box-shadow: 0 18px 70px rgba(33, 27, 24, .15);
+}
+.account-close { position: absolute; top: 16px; right: 16px; }
+.account-dialog > .eyebrow { margin-bottom: 12px; }
+.account-dialog h2 { margin: 0 0 9px; font-family: var(--serif); font-size: 34px; font-weight: 500; letter-spacing: -.04em; }
+.account-intro { margin-bottom: 23px; color: var(--muted); font-size: 10px; line-height: 1.7; }
+.account-tabs { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
+.account-tabs button { padding: 10px; border: 0; border-bottom: 1px solid transparent; color: var(--muted); background: transparent; cursor: pointer; font-size: 10px; }
+.account-tabs button.active { margin-bottom: -1px; border-bottom-color: var(--ink); color: var(--ink); }
+.account-form { display: grid; gap: 14px; }
+.account-form label { display: grid; gap: 7px; font-size: 9px; }
+.account-form input { width: 100%; padding: 12px; border: 1px solid var(--line); outline-color: #b9857a; background: #fffdfa; font-size: 10px; }
+.account-form input::placeholder { color: #a49a92; }
+.account-submit { width: 100%; justify-content: space-between; margin-top: 4px; }
+.account-notice { margin: 0; color: #806b60; font-size: 10px; line-height: 1.6; }
+
 @media (max-width: 900px) {
-  .site-header { padding: 0 5%; grid-template-columns: 1fr 2fr 1fr; }
+  .site-header { padding: 0 5%; column-gap: 18px; }
+  .main-nav { gap: clamp(14px, 2vw, 22px); }
+  .header-actions { gap: 12px; }
   .hero { min-height: 540px; padding-right: 7%; padding-left: 8%; }
   .hero-art { height: 410px; }
   .hero h1 { font-size: clamp(52px, 7vw, 68px); }
@@ -317,14 +360,16 @@ h1, h2, h3, p { margin-top: 0; }
 
 @media (max-width: 620px) {
   .announcement { font-size: 8px; }
-  .site-header { height: auto; min-height: 69px; grid-template-columns: 1fr auto; padding: 0 5%; }
+  .site-header { height: auto; min-height: 69px; grid-template-columns: 1fr auto; column-gap: 8px; padding: 0 5%; }
   .wordmark { font-size: 30px; }
   .main-nav { grid-row: 2; grid-column: 1 / -1; justify-content: space-between; gap: 10px; padding: 0 0 13px; }
   .main-nav a { font-size: 10px; }
-  .header-actions { grid-row: 1; grid-column: 2; gap: 15px; }
+  .header-actions { grid-row: 1; grid-column: 2; gap: 9px; }
+  .account-button { font-size: 9px; }
   .search-control { gap: 4px; }
-  .search-control input { width: 47px; font-size: 10px; }
+  .search-control input { width: 39px; font-size: 10px; }
   .bag-button { gap: 4px; }
+  .bag-button > span:not(.bag-count) { display: none; }
   .hero { min-height: auto; grid-template-columns: 1fr; padding: 52px 8% 69px; }
   .hero-copy { padding: 10px 0 0; }
   .hero h1 { font-size: clamp(53px, 15vw, 75px); }
@@ -362,6 +407,7 @@ h1, h2, h3, p { margin-top: 0; }
   .site-footer { min-height: 125px; flex-wrap: wrap; gap: 5px 15px; padding: 23px 6%; }
   .site-footer p { order: 3; width: 100%; }
   .cart-drawer { padding: 23px 20px; }
+  .account-dialog { padding: 34px 25px 28px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

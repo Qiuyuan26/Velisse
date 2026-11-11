@@ -74,6 +74,9 @@ function App() {
   const [cart, setCart] = useState<Cart>({});
   const [cartOpen, setCartOpen] = useState(false);
   const [newsletterJoined, setNewsletterJoined] = useState(false);
+  const [accountMode, setAccountMode] = useState<"login" | "signup">("login");
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [accountNotice, setAccountNotice] = useState("");
 
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -127,6 +130,17 @@ function App() {
           <a href="#story">Our story</a>
         </nav>
         <div className="header-actions">
+          <button
+            className="account-button"
+            type="button"
+            onClick={() => {
+              setAccountMode("login");
+              setAccountNotice("");
+              setAccountOpen(true);
+            }}
+          >
+            Log in <span aria-hidden="true">/</span> Sign up
+          </button>
           <label className="search-control">
             <SearchIcon />
             <span className="visually-hidden">Search products</span>
@@ -314,6 +328,78 @@ function App() {
               </div>
             )}
           </aside>
+        </div>
+      )}
+
+      {accountOpen && (
+        <div className="account-layer" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setAccountOpen(false);
+        }}>
+          <section className="account-dialog" role="dialog" aria-modal="true" aria-labelledby="account-title">
+            <button
+              className="close-button account-close"
+              type="button"
+              aria-label="Close account dialog"
+              onClick={() => setAccountOpen(false)}
+            >
+              ×
+            </button>
+            <p className="eyebrow"><span /> Your Vellise account</p>
+            <h2 id="account-title">{accountMode === "login" ? "Welcome back." : "Join the good stuff."}</h2>
+            <p className="account-intro">
+              {accountMode === "login"
+                ? "Log in to pick up where your beauty ritual left off."
+                : "Create an account for a little more lovely in your day."}
+            </p>
+            <div className="account-tabs" aria-label="Choose account action">
+              <button
+                type="button"
+                className={accountMode === "login" ? "active" : ""}
+                aria-pressed={accountMode === "login"}
+                onClick={() => { setAccountMode("login"); setAccountNotice(""); }}
+              >
+                Log in
+              </button>
+              <button
+                type="button"
+                className={accountMode === "signup" ? "active" : ""}
+                aria-pressed={accountMode === "signup"}
+                onClick={() => { setAccountMode("signup"); setAccountNotice(""); }}
+              >
+                Sign up
+              </button>
+            </div>
+            <form className="account-form" onSubmit={(event) => {
+              event.preventDefault();
+              setAccountNotice("Account access is not connected yet. Please check back soon.");
+            }}>
+              {accountMode === "signup" && (
+                <label>
+                  Your name
+                  <input type="text" name="name" autoComplete="name" placeholder="Your name" required />
+                </label>
+              )}
+              <label>
+                Email address
+                <input type="email" name="email" autoComplete="email" placeholder="you@example.com" required />
+              </label>
+              <label>
+                Password
+                <input
+                  type="password"
+                  name="password"
+                  autoComplete={accountMode === "login" ? "current-password" : "new-password"}
+                  placeholder="At least 8 characters"
+                  minLength={8}
+                  required
+                />
+              </label>
+              <button className="button button-dark account-submit" type="submit">
+                {accountMode === "login" ? "Log in" : "Create account"} <span aria-hidden="true">↗</span>
+              </button>
+              {accountNotice && <p className="account-notice" role="status">{accountNotice}</p>}
+            </form>
+          </section>
         </div>
       )}
     </>
