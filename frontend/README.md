@@ -4,6 +4,8 @@ The frontend is a React, TypeScript, and Vite application.
 
 ## Getting started
 
+Start the backend first by following the setup instructions in the repository [README](../README.md), then run:
+
 ```sh
 npm install
 npm run dev
@@ -16,4 +18,4 @@ npm run dev
 - `npm run build` type-checks and creates the production build in `dist/`.
 - `npm run preview` serves the production build locally.
 
-Product data currently lives in `src/products.ts`; the catalog and bag are client-side demo interactions and are not connected to the backend yet.
+Product data currently lives in `src/products.ts`, and the bag is a client-side demo interaction. Account registration/login and newsletter subscriptions use the backend API.

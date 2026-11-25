@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { products, type Product } from "./products";
+import { apiRequest } from "./api";
 
 type Cart = Record<number, number>;
 
@@ -83,9 +84,11 @@ function App() {
   const [cart, setCart] = useState<Cart>({});
   const [cartOpen, setCartOpen] = useState(false);
   const [newsletterJoined, setNewsletterJoined] = useState(false);
+  const [newsletterNotice, setNewsletterNotice] = useState("");
   const [accountMode, setAccountMode] = useState<"login" | "signup">("login");
   const [accountOpen, setAccountOpen] = useState(false);
   const [accountNotice, setAccountNotice] = useState("");
+  const [accountBusy, setAccountBusy] = useState(false);
 
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -268,17 +271,30 @@ function App() {
           <p className="eyebrow">A note from us</p>
           <h2>Good things, <em>in your inbox.</em></h2>
           <p>Fresh favorites, little rituals, and 10% off your first order.</p>
-          <form onSubmit={(event) => {
+          <form onSubmit={async (event) => {
             event.preventDefault();
-            setNewsletterJoined(true);
+            const form = event.currentTarget;
+            const email = new FormData(form).get("email");
+            if (typeof email !== "string") return;
+            setNewsletterNotice("");
+            try {
+              const result = await apiRequest<{ message: string }>("/newsletter", {
+                method: "POST",
+                body: JSON.stringify({ email }),
+              });
+              setNewsletterJoined(true);
+              setNewsletterNotice(result.message);
+            } catch (error) {
+              setNewsletterNotice(error instanceof Error ? error.message : "Subscription failed. Please try again.");
+            }
           }}>
             <label className="visually-hidden" htmlFor="newsletter-email">Your email address</label>
-            <input id="newsletter-email" type="email" placeholder="Your email address" required disabled={newsletterJoined} />
+            <input id="newsletter-email" name="email" type="email" placeholder="Your email address" required disabled={newsletterJoined} />
             <button type="submit" aria-label="Subscribe to the newsletter" disabled={newsletterJoined}>
               {newsletterJoined ? "You're on the list" : "Join us"} {!newsletterJoined && <span aria-hidden="true">↗</span>}
             </button>
           </form>
-          <small>{newsletterJoined ? "Thanks for joining us. Lovely things are on their way." : "By subscribing, you agree to receive lovely things from Vellise."}</small>
+          <small role="status">{newsletterNotice || "By subscribing, you agree to receive lovely things from Vellise."}</small>
         </section>
       </main>
 
@@ -376,9 +392,25 @@ function App() {
                 Sign up
               </button>
             </div>
-            <form className="account-form" onSubmit={(event) => {
+            <form className="account-form" onSubmit={async (event) => {
               event.preventDefault();
-              setAccountNotice("Account access is not connected yet. Please check back soon.");
+              const form = event.currentTarget;
+              const formData = new FormData(form);
+              const payload = Object.fromEntries(formData.entries());
+              setAccountBusy(true);
+              setAccountNotice("");
+              try {
+                const result = await apiRequest<{ token: string }>(`/auth/${accountMode === "login" ? "login" : "register"}`, {
+                  method: "POST",
+                  body: JSON.stringify(payload),
+                });
+                window.localStorage.setItem("vellise-token", result.token);
+                setAccountNotice(accountMode === "login" ? "You're logged in." : "Your account has been created.");
+              } catch (error) {
+                setAccountNotice(error instanceof Error ? error.message : "Account access failed. Please try again.");
+              } finally {
+                setAccountBusy(false);
+              }
             }}>
               {accountMode === "signup" && (
                 <label>
@@ -401,8 +433,8 @@ function App() {
                   required
                 />
               </label>
-              <button className="button button-dark account-submit" type="submit">
-                {accountMode === "login" ? "Log in" : "Create account"} <span aria-hidden="true">↗</span>
+              <button className="button button-dark account-submit" type="submit" disabled={accountBusy}>
+                {accountBusy ? "Please wait..." : accountMode === "login" ? "Log in" : "Create account"} {!accountBusy && <span aria-hidden="true">↗</span>}
               </button>
               {accountNotice && <p className="account-notice" role="status">{accountNotice}</p>}
             </form>

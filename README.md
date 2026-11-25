@@ -49,6 +49,27 @@ The purpose of Vellise is to create a convenient online platform where customers
 
 Currently under development.
 
+## Backend
+
+The Express/MongoDB API lives in `backend/`. Install MongoDB locally or provide a MongoDB connection string, then start the API and frontend in separate terminals:
+
+```sh
+cd backend
+npm install
+Copy-Item .env.example .env
+npm run dev
+```
+
+Set `MONGODB_URI` and a private `JWT_SECRET` in `backend/.env`. In another terminal:
+
+```sh
+cd frontend
+npm install
+npm run dev
+```
+
+The frontend proxies `/api` requests to the backend on port 5000. API routes include `GET /api/health`, `GET /api/products`, `POST /api/auth/register`, `POST /api/auth/login`, and `POST /api/newsletter`. Products are stored in MongoDB; the current storefront catalog remains the frontend demo catalog.
+
 ## License
 
 This project is intended for educational and personal development purposes.
