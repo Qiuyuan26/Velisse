@@ -8,6 +8,7 @@ const categories = [
   "All",
   "Face",
   "Lips",
+  "Eyes",
   "Eyeshadow",
   "Eyeliner",
   "Mascara",
@@ -15,6 +16,7 @@ const categories = [
   "Tools",
 ] as const;
 type CategoryFilter = (typeof categories)[number];
+const eyeCategories = ["Eyes", "Eyeshadow", "Eyeliner", "Mascara", "Lash Clusters"];
 
 function BagIcon() {
   return (
@@ -85,7 +87,7 @@ function App() {
   const [cartOpen, setCartOpen] = useState(false);
   const [newsletterJoined, setNewsletterJoined] = useState(false);
   const [newsletterNotice, setNewsletterNotice] = useState("");
-  const [accountMode, setAccountMode] = useState<"login" | "signup">("login");
+  const [accountMode, setAccountMode] = useState<"login" | "signup" | "forgot">("login");
   const [accountOpen, setAccountOpen] = useState(false);
   const [accountNotice, setAccountNotice] = useState("");
   const [accountBusy, setAccountBusy] = useState(false);
@@ -94,7 +96,9 @@ function App() {
     const query = search.trim().toLowerCase();
     return products.filter((product) => {
       const matchesCategory =
-        activeCategory === "All" || product.category === activeCategory;
+        activeCategory === "All" ||
+        (activeCategory === "Eyes" && eyeCategories.includes(product.category)) ||
+        product.category === activeCategory;
       const matchesSearch =
         !query ||
         `${product.name} ${product.description} ${product.category}`.toLowerCase().includes(query);
@@ -234,20 +238,25 @@ function App() {
             </p>
           </div>
           <div className="shop-toolbar">
-            <div className="category-tabs" aria-label="Filter products by category">
+            <div className="category-tabs" role="group" aria-label="Filter products by category">
               {categories.map((category) => (
                 <button
                   type="button"
                   key={category}
                   className={category === activeCategory ? "category-tab active" : "category-tab"}
                   aria-pressed={category === activeCategory}
-                  onClick={() => setActiveCategory(category)}
+                  onClick={(event) => {
+                    setActiveCategory(category);
+                    event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+                  }}
                 >
                   {category}
                 </button>
               ))}
             </div>
-            <span className="result-count">{filteredProducts.length} little favorites</span>
+            <span className="result-count" aria-live="polite" aria-atomic="true">
+              {filteredProducts.length} little favorites
+            </span>
           </div>
           {filteredProducts.length > 0 ? (
             <div className="product-grid">
@@ -368,32 +377,46 @@ function App() {
               ×
             </button>
             <p className="eyebrow"><span /> Your Vellise account</p>
-            <h2 id="account-title">{accountMode === "login" ? "Welcome back." : "Join the good stuff."}</h2>
+            <h2 id="account-title">
+              {accountMode === "login"
+                ? "Welcome back."
+                : accountMode === "signup"
+                  ? "Join the good stuff."
+                  : "A fresh start."}
+            </h2>
             <p className="account-intro">
               {accountMode === "login"
                 ? "Log in to pick up where your beauty ritual left off."
-                : "Create an account for a little more lovely in your day."}
+                : accountMode === "signup"
+                  ? "Create an account for a little more lovely in your day."
+                  : "Enter the email address linked to your account and we’ll help you get back in."}
             </p>
-            <div className="account-tabs" aria-label="Choose account action">
-              <button
-                type="button"
-                className={accountMode === "login" ? "active" : ""}
-                aria-pressed={accountMode === "login"}
-                onClick={() => { setAccountMode("login"); setAccountNotice(""); }}
-              >
-                Log in
-              </button>
-              <button
-                type="button"
-                className={accountMode === "signup" ? "active" : ""}
-                aria-pressed={accountMode === "signup"}
-                onClick={() => { setAccountMode("signup"); setAccountNotice(""); }}
-              >
-                Sign up
-              </button>
-            </div>
+            {accountMode !== "forgot" && (
+              <div className="account-tabs" aria-label="Choose account action">
+                <button
+                  type="button"
+                  className={accountMode === "login" ? "active" : ""}
+                  aria-pressed={accountMode === "login"}
+                  onClick={() => { setAccountMode("login"); setAccountNotice(""); }}
+                >
+                  Log in
+                </button>
+                <button
+                  type="button"
+                  className={accountMode === "signup" ? "active" : ""}
+                  aria-pressed={accountMode === "signup"}
+                  onClick={() => { setAccountMode("signup"); setAccountNotice(""); }}
+                >
+                  Sign up
+                </button>
+              </div>
+            )}
             <form className="account-form" onSubmit={async (event) => {
               event.preventDefault();
+              if (accountMode === "forgot") {
+                setAccountNotice("Password reset email isn’t set up yet, so no email was sent.");
+                return;
+              }
               const form = event.currentTarget;
               const formData = new FormData(form);
               const payload = Object.fromEntries(formData.entries());
@@ -422,20 +445,46 @@ function App() {
                 Email address
                 <input type="email" name="email" autoComplete="email" placeholder="you@example.com" required />
               </label>
-              <label>
-                Password
-                <input
-                  type="password"
-                  name="password"
-                  autoComplete={accountMode === "login" ? "current-password" : "new-password"}
-                  placeholder="At least 8 characters"
-                  minLength={8}
-                  required
-                />
-              </label>
+              {accountMode !== "forgot" && (
+                <label>
+                  Password
+                  <input
+                    type="password"
+                    name="password"
+                    autoComplete={accountMode === "login" ? "current-password" : "new-password"}
+                    placeholder="At least 8 characters"
+                    minLength={8}
+                    required
+                  />
+                </label>
+              )}
+              {accountMode === "login" && (
+                <button
+                  className="text-button forgot-password"
+                  type="button"
+                  onClick={() => { setAccountMode("forgot"); setAccountNotice(""); }}
+                >
+                  Forgot password?
+                </button>
+              )}
               <button className="button button-dark account-submit" type="submit" disabled={accountBusy}>
-                {accountBusy ? "Please wait..." : accountMode === "login" ? "Log in" : "Create account"} {!accountBusy && <span aria-hidden="true">↗</span>}
+                {accountBusy
+                  ? "Please wait..."
+                  : accountMode === "forgot"
+                    ? "Request a reset link"
+                    : accountMode === "login"
+                      ? "Log in"
+                      : "Create account"} {!accountBusy && <span aria-hidden="true">↗</span>}
               </button>
+              {accountMode === "forgot" && (
+                <button
+                  className="text-button back-to-login"
+                  type="button"
+                  onClick={() => { setAccountMode("login"); setAccountNotice(""); }}
+                >
+                  Back to log in
+                </button>
+              )}
               {accountNotice && <p className="account-notice" role="status">{accountNotice}</p>}
             </form>
           </section>

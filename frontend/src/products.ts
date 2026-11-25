@@ -344,7 +344,7 @@ export const products: Product[] = [
     tone: "rose",
   },
   {
-    id: 9,
+    id: 33,
     name: "Velvet Crush Matte Lipstick",
     description: "A deep wine-red statement with a velvety look",
     category: "Lips",
@@ -354,7 +354,7 @@ export const products: Product[] = [
     tone: "plum",
   },
   {
-    id: 10,
+    id: 34,
     name: "Cherry Glaze Lip Lacquer",
     description: "A rich cherry hue with a glossy liquid finish",
     category: "Lips",
@@ -364,7 +364,7 @@ export const products: Product[] = [
     tone: "berry",
   },
   {
-    id: 11,
+    id: 35,
     name: "Bare Blush Cream Lipstick",
     description: "A wearable rosy nude for soft, everyday color",
     category: "Lips",
@@ -374,7 +374,7 @@ export const products: Product[] = [
     tone: "peach",
   },
   {
-    id: 12,
+    id: 36,
     name: "Dewdrop Plush Lip Tint",
     description: "A cushiony pink tint with a juicy-looking sheen",
     category: "Lips",
@@ -384,7 +384,7 @@ export const products: Product[] = [
     tone: "rose",
   },
   {
-    id: 13,
+    id: 37,
     name: "Rosy Hour Lip Cream",
     description: "A soft rose liquid color with a smooth, glossy look",
     category: "Lips",
@@ -394,7 +394,7 @@ export const products: Product[] = [
     tone: "mauve",
   },
   {
-    id: 14,
+    id: 38,
     name: "Mauve Muse Lip Mousse",
     description: "A muted mauve shade for an effortlessly soft look",
     category: "Lips",
@@ -404,7 +404,7 @@ export const products: Product[] = [
     tone: "cocoa",
   },
   {
-    id: 15,
+    id: 39,
     name: "Petal Bloom Hair Clip",
     description: "A glossy flower-shaped clip for a playful finishing touch",
     category: "Tools",
@@ -414,7 +414,7 @@ export const products: Product[] = [
     tone: "rose",
   },
   {
-    id: 16,
+    id: 40,
     name: "Scalp Soothe Massager",
     description: "A gentle silicone scrubber for your wash-day ritual",
     category: "Tools",
@@ -424,7 +424,7 @@ export const products: Product[] = [
     tone: "peach",
   },
   {
-    id: 17,
+    id: 41,
     name: "Rose Gold Lash Curler",
     description: "A precise curl for lifted-looking lashes",
     category: "Tools",
@@ -434,7 +434,7 @@ export const products: Product[] = [
     tone: "sand",
   },
   {
-    id: 18,
+    id: 42,
     name: "Blush Grip Lash Curler",
     description: "A comfortable handle for an easy, gentle curl",
     category: "Tools",
@@ -444,7 +444,7 @@ export const products: Product[] = [
     tone: "rose",
   },
   {
-    id: 19,
+    id: 43,
     name: "Rose Quartz Facial Roller",
     description: "A cooling two-sided roller for your self-care moment",
     category: "Tools",
@@ -454,7 +454,7 @@ export const products: Product[] = [
     tone: "mauve",
   },
   {
-    id: 20,
+    id: 44,
     name: "Cloud Puff Powder Applicator",
     description: "A soft, velvety puff for setting makeup with ease",
     category: "Tools",
@@ -464,7 +464,7 @@ export const products: Product[] = [
     tone: "sand",
   },
   {
-    id: 21,
+    id: 45,
     name: "Silk-Look Blush Scrunchie",
     description: "A gentle hair tie in a soft, satiny finish",
     category: "Tools",
@@ -474,7 +474,7 @@ export const products: Product[] = [
     tone: "mauve",
   },
   {
-    id: 22,
+    id: 46,
     name: "Bright Side Makeup Sponge",
     description: "A bouncy blender for a smooth, even-looking base",
     category: "Tools",
@@ -484,7 +484,7 @@ export const products: Product[] = [
     tone: "berry",
   },
   {
-    id: 23,
+    id: 47,
     name: "Volume & Lift Hot Brush",
     description: "A round styling brush for smooth, lifted-looking hair",
     category: "Tools",
@@ -494,7 +494,7 @@ export const products: Product[] = [
     tone: "rose",
   },
   {
-    id: 24,
+    id: 48,
     name: "Everyday Detangling Brush",
     description: "Flexible bristles glide through knots with ease",
     category: "Tools",
@@ -504,7 +504,7 @@ export const products: Product[] = [
     tone: "peach",
   },
   {
-    id: 25,
+    id: 49,
     name: "Gentle Reset Micellar Water",
     description: "A refreshing micellar cleanse for face, lips, and eyes",
     category: "Tools",
@@ -514,7 +514,7 @@ export const products: Product[] = [
     tone: "sand",
   },
   {
-    id: 26,
+    id: 50,
     name: "Soft Wave Curling Iron",
     description: "A styling wand for creating smooth, lasting waves",
     category: "Tools",
@@ -524,7 +524,7 @@ export const products: Product[] = [
     tone: "cocoa",
   },
   {
-    id: 27,
+    id: 51,
     name: "Satin Air Hair Dryer",
     description: "A lightweight dryer for a smooth, polished finish",
     category: "Tools",
@@ -534,7 +534,7 @@ export const products: Product[] = [
     tone: "rose",
   },
   {
-    id: 28,
+    id: 52,
     name: "The Blush Brush Edit",
     description: "A versatile brush set for blending and defining",
     category: "Tools",
@@ -544,7 +544,7 @@ export const products: Product[] = [
     tone: "mauve",
   },
   {
-    id: 29,
+    id: 53,
     name: "Petal Mesh Bath Pouf",
     description: "A lightweight, airy pouf for your shower ritual",
     category: "Tools",
