@@ -1,13 +1,19 @@
-import { useMemo, useState } from "react";
-import { products, type Product } from "./products";
+import { useEffect, useMemo, useState } from "react";
 import { apiRequest } from "./api";
+import { CustomerOrders } from "./CustomerOrders";
+import { DeliveryDashboard } from "./DeliveryDashboard";
+import { SellerDashboard } from "./SellerDashboard";
+import type { Account, Product } from "./marketplaceTypes";
 
-type Cart = Record<number, number>;
+type Cart = Record<string, number>;
+type Dashboard = "seller" | "delivery" | "orders" | null;
+type ApiProduct = Product & { _id: string; seller: { _id: string; storeName: string } };
 
 const categories = [
   "All",
   "Face",
   "Lips",
+  "Eyes",
   "Eyeshadow",
   "Eyeliner",
   "Mascara",
@@ -56,14 +62,15 @@ function ProductCard({
       <div className={`product-image ${product.tone}`}>
         <img src={product.image} alt={product.imageAlt} loading="lazy" />
         {product.badge && <span className="product-badge">{product.badge}</span>}
+        {product.stock === 0 && <span className="product-badge stock-badge">Sold out</span>}
         <button
           className="quick-add"
           type="button"
-          aria-label={`Add ${product.name} to bag`}
+          aria-label={product.stock === 0 ? `${product.name} is sold out` : `Add ${product.name} to bag`}
+          disabled={typeof product.id !== "string" || product.stock === 0}
           onClick={() => onAdd(product)}
         >
-          <span aria-hidden="true">+</span>
-          <span className="quick-add-label">Add to bag</span>
+          {typeof product.id === "string" && product.stock !== 0 ? <><span aria-hidden="true">+</span><span className="quick-add-label">Add to bag</span></> : <span className="quick-add-label">{product.stock === 0 ? "Sold out" : "Preview"}</span>}
         </button>
       </div>
       <div className="product-info">
@@ -71,6 +78,7 @@ function ProductCard({
           <p className="product-category">{product.category}</p>
           <h3>{product.name}</h3>
           <p className="product-description">{product.description}</p>
+          {product.sellerName && <p className="product-seller">Sold by {product.sellerName}</p>}
         </div>
         <span className="product-price">${product.price.toFixed(2)}</span>
       </div>
@@ -83,16 +91,42 @@ function App() {
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<Cart>({});
   const [cartOpen, setCartOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [checkoutNotice, setCheckoutNotice] = useState("");
+  const [storeProducts, setStoreProducts] = useState<Product[]>([]);
+  const [catalogNotice, setCatalogNotice] = useState("");
+  const [currentUser, setCurrentUser] = useState<Account | null>(() => {
+    try {
+      const saved = window.localStorage.getItem("vellise-user");
+      return saved ? JSON.parse(saved) as Account : null;
+    } catch {
+      return null;
+    }
+  });
+  const [dashboard, setDashboard] = useState<Dashboard>(null);
   const [newsletterJoined, setNewsletterJoined] = useState(false);
   const [newsletterNotice, setNewsletterNotice] = useState("");
   const [accountMode, setAccountMode] = useState<"login" | "signup">("login");
+  const [signupRole, setSignupRole] = useState<"customer" | "seller" | "delivery">("customer");
   const [accountOpen, setAccountOpen] = useState(false);
   const [accountNotice, setAccountNotice] = useState("");
   const [accountBusy, setAccountBusy] = useState(false);
 
+  useEffect(() => {
+    apiRequest<ApiProduct[]>("/products")
+      .then((result) => setStoreProducts(result.map((product) => ({
+        ...product,
+        id: product._id,
+        sellerId: product.seller?._id ?? product.sellerId,
+        sellerName: product.seller?.storeName ?? product.sellerName,
+      }))))
+      .catch((error: unknown) => setCatalogNotice(error instanceof Error ? error.message : "The product catalog could not be loaded."));
+  }, []);
+
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return products.filter((product) => {
+    return storeProducts.filter((product) => {
       const matchesCategory =
         activeCategory === "All" || product.category === activeCategory;
       const matchesSearch =
@@ -100,21 +134,35 @@ function App() {
         `${product.name} ${product.description} ${product.category}`.toLowerCase().includes(query);
       return matchesCategory && matchesSearch;
     });
-  }, [activeCategory, search]);
+  }, [activeCategory, search, storeProducts]);
 
-  const cartItems = products.filter((product) => cart[product.id]);
+  const cartItems = storeProducts.filter((product) => cart[String(product.id)]);
   const itemCount = Object.values(cart).reduce((total, quantity) => total + quantity, 0);
   const subtotal = cartItems.reduce(
-    (total, product) => total + product.price * cart[product.id],
+    (total, product) => total + product.price * cart[String(product.id)],
     0,
   );
 
   function addToCart(product: Product) {
-    setCart((current) => ({ ...current, [product.id]: (current[product.id] ?? 0) + 1 }));
+    if (typeof product.id !== "string" || !product.sellerId) return;
+    const currentSellerId = cartItems[0]?.sellerId;
+    if (currentSellerId && currentSellerId !== product.sellerId) {
+      setCheckoutNotice("Please place separate orders for products from different sellers.");
+      setCartOpen(true);
+      return;
+    }
+    const productQuantity = cart[String(product.id)] ?? 0;
+    if (product.stock !== undefined && productQuantity >= product.stock) {
+      setCheckoutNotice("There is not enough stock to add another one.");
+      setCartOpen(true);
+      return;
+    }
+    setCheckoutNotice("");
+    setCart((current) => ({ ...current, [String(product.id)]: (current[String(product.id)] ?? 0) + 1 }));
     setCartOpen(true);
   }
 
-  function updateQuantity(productId: number, amount: number) {
+  function updateQuantity(productId: string, amount: number) {
     setCart((current) => {
       const nextQuantity = (current[productId] ?? 0) + amount;
       if (nextQuantity <= 0) {
@@ -124,6 +172,56 @@ function App() {
       }
       return { ...current, [productId]: nextQuantity };
     });
+  }
+
+  async function placeOrder(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!currentUser || currentUser.role !== "customer") {
+      setCheckoutNotice("Sign in with a customer account to place an order.");
+      return;
+    }
+    const formData = new FormData(event.currentTarget);
+    const deliveryAddress = Object.fromEntries(formData.entries());
+    setCheckoutBusy(true);
+    setCheckoutNotice("");
+    try {
+      await apiRequest("/orders", {
+        method: "POST",
+        body: JSON.stringify({
+          items: cartItems.map((product) => ({
+            productId: String(product.id),
+            quantity: cart[String(product.id)],
+          })),
+          deliveryAddress,
+        }),
+      });
+      setCart({});
+      setCartOpen(false);
+      setCheckoutOpen(false);
+      setDashboard("orders");
+    } catch (error) {
+      setCheckoutNotice(error instanceof Error ? error.message : "The order could not be placed.");
+    } finally {
+      setCheckoutBusy(false);
+    }
+  }
+
+  function signOut() {
+    window.localStorage.removeItem("vellise-token");
+    window.localStorage.removeItem("vellise-user");
+    setCurrentUser(null);
+    setDashboard(null);
+    setCart({});
+  }
+
+  if (dashboard === "seller" && currentUser?.role === "seller") {
+    return <SellerDashboard user={currentUser} onExit={() => setDashboard(null)} />;
+  }
+  if (dashboard === "delivery" && currentUser?.role === "delivery") {
+    return <DeliveryDashboard user={currentUser} onExit={() => setDashboard(null)} />;
+  }
+  if (dashboard === "orders" && currentUser?.role === "customer") {
+    return <CustomerOrders user={currentUser} onExit={() => setDashboard(null)} />;
   }
 
   return (
@@ -141,17 +239,30 @@ function App() {
           <a href="#shop" onClick={() => setActiveCategory("Lips")}>Lips</a>
         </nav>
         <div className="header-actions">
-          <button
-            className="account-button"
-            type="button"
-            onClick={() => {
-              setAccountMode("login");
-              setAccountNotice("");
-              setAccountOpen(true);
-            }}
-          >
-            Log in <span aria-hidden="true">/</span> Sign up
-          </button>
+          {currentUser ? (
+            <>
+              <button className="account-button" type="button" onClick={() => {
+                if (currentUser.role === "seller") setDashboard("seller");
+                else if (currentUser.role === "delivery") setDashboard("delivery");
+                else setDashboard("orders");
+              }}>
+                {currentUser.role === "seller" ? "Seller studio" : currentUser.role === "delivery" ? "Deliveries" : "My orders"}
+              </button>
+              <button className="account-button" type="button" onClick={signOut}>Sign out</button>
+            </>
+          ) : (
+            <button
+              className="account-button"
+              type="button"
+              onClick={() => {
+                setAccountMode("login");
+                setAccountNotice("");
+                setAccountOpen(true);
+              }}
+            >
+              Log in <span aria-hidden="true">/</span> Sign up
+            </button>
+          )}
           <label className="search-control">
             <SearchIcon />
             <span className="visually-hidden">Search products</span>
@@ -249,6 +360,7 @@ function App() {
             </div>
             <span className="result-count">{filteredProducts.length} little favorites</span>
           </div>
+          {catalogNotice && <p className="portal-notice" role="status">{catalogNotice}</p>}
           {filteredProducts.length > 0 ? (
             <div className="product-grid">
               {filteredProducts.map((product) => (
@@ -258,7 +370,7 @@ function App() {
           ) : (
             <div className="empty-results">
               <span aria-hidden="true">✳</span>
-              <p>No little favorites found. Try another search.</p>
+              <p>{catalogNotice ? "The shop is temporarily unavailable." : storeProducts.length === 0 ? "No products are listed yet. Sellers can add products from Seller studio." : "No little favorites found. Try another search."}</p>
               <button type="button" onClick={() => { setSearch(""); setActiveCategory("All"); }}>
                 Clear filters
               </button>
@@ -326,9 +438,14 @@ function App() {
                         <h3>{product.name}</h3>
                         <span>${product.price.toFixed(2)}</span>
                         <div className="quantity-control" aria-label={`Quantity of ${product.name}`}>
-                          <button type="button" aria-label="Remove one" onClick={() => updateQuantity(product.id, -1)}>−</button>
-                          <span>{cart[product.id]}</span>
-                          <button type="button" aria-label="Add one" onClick={() => updateQuantity(product.id, 1)}>+</button>
+                          <button type="button" aria-label="Remove one" onClick={() => updateQuantity(String(product.id), -1)}>−</button>
+                          <span>{cart[String(product.id)]}</span>
+                          <button
+                            type="button"
+                            aria-label="Add one"
+                            disabled={product.stock !== undefined && cart[String(product.id)] >= product.stock}
+                            onClick={() => addToCart(product)}
+                          >+</button>
                         </div>
                       </div>
                     </div>
@@ -336,10 +453,42 @@ function App() {
                 </div>
                 <div className="cart-summary">
                   <div><span>Subtotal</span><strong>${subtotal.toFixed(2)}</strong></div>
-                  <p>Shipping and taxes calculated at checkout.</p>
-                  <button className="button button-dark checkout-button" type="button" disabled>
-                    Checkout <span aria-hidden="true">↗</span>
+                  <div><span>Delivery</span><strong>$5.00</strong></div>
+                  <div><span>Total · cash on delivery</span><strong>${(subtotal + 5).toFixed(2)}</strong></div>
+                  {!checkoutOpen ? <button className="button button-dark checkout-button" type="button" onClick={() => {
+                    if (!currentUser) {
+                      setAccountMode("login");
+                      setAccountNotice("Sign in with a customer account to place an order.");
+                      setAccountOpen(true);
+                      setCartOpen(false);
+                    } else if (currentUser.role !== "customer") {
+                      setCheckoutNotice("Only customer accounts can place orders.");
+                    } else {
+                      setCheckoutNotice("");
+                      setCheckoutOpen(true);
+                    }
+                  }}>
+                    Continue to delivery details <span aria-hidden="true">↗</span>
                   </button>
+                  : (
+                    <form className="checkout-form" onSubmit={placeOrder}>
+                      <h3>Your delivery address</h3>
+                      <label>Recipient name<input name="name" minLength={2} maxLength={80} required /></label>
+                      <label>Phone number<input name="phone" type="tel" pattern="\\+?[0-9][0-9\\s()\\-]{6,19}" title="Enter a valid phone number" required /></label>
+                      <label>Street address<input name="addressLine" minLength={5} maxLength={200} required /></label>
+                      <div className="portal-form-row">
+                        <label>City<input name="city" minLength={2} maxLength={80} required /></label>
+                        <label>Region<input name="region" minLength={2} maxLength={80} required /></label>
+                      </div>
+                      <label>Postal code<input name="postalCode" minLength={3} maxLength={12} pattern="[A-Za-z0-9 -]{3,12}" required /></label>
+                      {checkoutNotice && <p className="portal-notice" role="alert">{checkoutNotice}</p>}
+                      <button className="button button-dark checkout-button" type="submit" disabled={checkoutBusy || cartItems.length === 0}>
+                        {checkoutBusy ? "Placing order..." : "Place COD order"} {!checkoutBusy && <span aria-hidden="true">↗</span>}
+                      </button>
+                      <button className="portal-secondary" type="button" onClick={() => setCheckoutOpen(false)}>Back to bag</button>
+                    </form>
+                  )}
+                  {!checkoutOpen && checkoutNotice && <p className="portal-notice" role="alert">{checkoutNotice}</p>}
                 </div>
               </>
             ) : (
@@ -400,11 +549,13 @@ function App() {
               setAccountBusy(true);
               setAccountNotice("");
               try {
-                const result = await apiRequest<{ token: string }>(`/auth/${accountMode === "login" ? "login" : "register"}`, {
+                const result = await apiRequest<{ token: string; user: Account }>(`/auth/${accountMode === "login" ? "login" : "register"}`, {
                   method: "POST",
                   body: JSON.stringify(payload),
                 });
                 window.localStorage.setItem("vellise-token", result.token);
+                window.localStorage.setItem("vellise-user", JSON.stringify(result.user));
+                setCurrentUser(result.user);
                 setAccountNotice(accountMode === "login" ? "You're logged in." : "Your account has been created.");
               } catch (error) {
                 setAccountNotice(error instanceof Error ? error.message : "Account access failed. Please try again.");
@@ -413,10 +564,15 @@ function App() {
               }
             }}>
               {accountMode === "signup" && (
-                <label>
-                  Your name
-                  <input type="text" name="name" autoComplete="name" placeholder="Your name" required />
-                </label>
+                <>
+                  <label>Your name<input type="text" name="name" autoComplete="name" minLength={2} maxLength={80} placeholder="Your name" required /></label>
+                  <label>Account type<select name="role" value={signupRole} onChange={(event) => setSignupRole(event.target.value as typeof signupRole)}>
+                    <option value="customer">Buyer</option>
+                    <option value="seller">Seller</option>
+                    <option value="delivery">Delivery person</option>
+                  </select></label>
+                  {signupRole === "seller" && <label>Store name<input type="text" name="storeName" minLength={2} maxLength={100} placeholder="Your store name" required /></label>}
+                </>
               )}
               <label>
                 Email address
@@ -428,8 +584,10 @@ function App() {
                   type="password"
                   name="password"
                   autoComplete={accountMode === "login" ? "current-password" : "new-password"}
-                  placeholder="At least 8 characters"
-                  minLength={8}
+                  placeholder="10+ chars, upper/lowercase and number"
+                  minLength={10}
+                  maxLength={72}
+                  pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{10,72}"
                   required
                 />
               </label>

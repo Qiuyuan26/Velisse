@@ -4,6 +4,11 @@ node_modules/
 # Build output
 dist/
 build/
+coverage/
+.vite/
+
+# Seller-uploaded product images are local development data
+backend/uploads/
 
 # Local environment files
 .env

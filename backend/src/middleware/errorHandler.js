@@ -12,6 +12,19 @@ export function errorHandler(error, req, res, next) {
   if (error?.name === "ValidationError" || error?.name === "CastError") {
     return res.status(400).json({ message: error.message });
   }
+  if (error instanceof SyntaxError && error.status === 400 && "body" in error) {
+    return res.status(400).json({ message: "Request body must contain valid JSON." });
+  }
+  if (error?.name === "MulterError") {
+    const status = error.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+    const message = error.code === "LIMIT_FILE_SIZE"
+      ? "Image files must be 5 MB or smaller."
+      : "The uploaded file could not be accepted.";
+    return res.status(status).json({ message });
+  }
+  if (Number.isInteger(error?.status) && error.status >= 400 && error.status < 500) {
+    return res.status(error.status).json({ message: error.message });
+  }
   console.error(error);
   return res.status(500).json({ message: "An unexpected server error occurred." });
 }
