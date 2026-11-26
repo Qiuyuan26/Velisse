@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import Product from "../models/Product.js";
+import User from "../models/User.js";
 import { exactKeys } from "../utils/validation.js";
 
 function exposeProduct(product) {
@@ -35,6 +36,8 @@ export async function listProducts(req, res) {
   }
 
   filter.isActive = true;
+  const approvedSellers = await User.find({ role: "seller", isActive: true, $or: [{ "verification.status": "approved" }, { "verification.status": { $exists: false } }] }).distinct("_id");
+  filter.seller = { $in: approvedSellers };
   const products = await Product.find(filter).populate("seller", "storeName").sort({ name: 1 }).lean();
   return res.json(products.map(exposeProduct));
 }
@@ -43,7 +46,8 @@ export async function getProduct(req, res) {
   if (!mongoose.isValidObjectId(req.params.id)) {
     return res.status(400).json({ message: "Invalid product id." });
   }
-  const product = await Product.findOne({ _id: req.params.id, isActive: true })
+  const approvedSellers = await User.find({ role: "seller", isActive: true, $or: [{ "verification.status": "approved" }, { "verification.status": { $exists: false } }] }).distinct("_id");
+  const product = await Product.findOne({ _id: req.params.id, isActive: true, seller: { $in: approvedSellers } })
     .populate("seller", "storeName")
     .lean();
   if (!product) {

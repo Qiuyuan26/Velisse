@@ -34,6 +34,10 @@ export function validEmail(value) {
     /^xn--[A-Za-z0-9-]{2,59}$/.test(topLevelDomain);
 }
 
+export function validPhone(value) {
+  return typeof value === "string" && /^\+?[0-9][0-9\s()\-]{6,19}$/.test(value.trim());
+}
+
 export function validPassword(value) {
   return typeof value === "string" &&
     value.length >= 10 &&
@@ -54,4 +58,8 @@ export function validPrice(value) {
 
 export function validStock(value) {
   return Number.isInteger(value) && value >= 0 && value <= 100000;
+}
+
+export function validReportReason(value) {
+  return ["fake_account", "unsafe_behavior", "order_issue", "harassment", "other"].includes(value);
 }

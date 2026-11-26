@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
-import path from "node:path";
+import path, { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const uploadsDirectory = fileURLToPath(new URL("../../uploads/", import.meta.url));
+const uploadsDirectory = process.env.UPLOADS_DIR
+  ? resolve(process.env.UPLOADS_DIR)
+  : fileURLToPath(new URL("../../uploads/", import.meta.url));
 
 export async function saveProductImage(file) {
   if (!file) {

@@ -1,7 +1,9 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
-import { exactKeys, validEmail, validPassword, validText } from "../utils/validation.js";
+import { validateVerificationDocument } from "../middleware/verificationUpload.js";
+import { removeVerificationDocument, saveVerificationDocument } from "../utils/verificationDocuments.js";
+import { exactKeys, validEmail, validPassword, validPhone, validText } from "../utils/validation.js";
 
 function createToken(userId) {
   return jwt.sign({ userId }, process.env.JWT_SECRET, { expiresIn: "7d" });
@@ -14,13 +16,16 @@ function publicUser(user) {
     email: user.email,
     role: user.role,
     storeName: user.storeName,
+    phone: user.phone,
+    verificationStatus: user.verification?.status || "approved",
+    verificationNote: user.verification?.reviewNote || "",
   };
 }
 
 export async function register(req, res) {
   const body = req.body ?? {};
-  const bodyError = exactKeys(req.body, ["name", "email", "password", "role", "storeName"]);
-  const { name, email, password, role = "customer", storeName = "" } = body;
+  const bodyError = exactKeys(req.body, ["name", "email", "password", "role", "storeName", "phone"]);
+  const { name, email, password, role = "customer", storeName = "", phone = "" } = body;
   if (
     bodyError ||
     !validText(name, 2, 80) ||
@@ -28,11 +33,19 @@ export async function register(req, res) {
     !validPassword(password) ||
     !["customer", "seller", "delivery"].includes(role) ||
     (role === "seller" && !validText(storeName, 2, 100)) ||
-    (role !== "seller" && storeName !== "")
+    (role !== "seller" && storeName !== "") ||
+    (role === "delivery" && !validPhone(phone)) ||
+    (role !== "delivery" && phone !== "")
   ) {
     return res.status(400).json({
-      message: bodyError || "Enter a valid name and email. Passwords must be 10-72 characters and include uppercase, lowercase, and a number. Seller accounts also need a store name.",
+      message: bodyError || "Enter a valid name and email. Passwords must be 10-72 characters and include uppercase, lowercase, and a number. Sellers need a store name, and delivery riders need a valid phone number.",
     });
+  }
+  if (role === "seller" || role === "delivery") {
+    const documentError = validateVerificationDocument(req.file);
+    if (documentError) return res.status(400).json({ message: documentError });
+  } else if (req.file) {
+    return res.status(400).json({ message: "Only seller and delivery rider accounts need verification documents." });
   }
 
   const normalizedEmail = email.trim().toLowerCase();
@@ -42,14 +55,26 @@ export async function register(req, res) {
   }
 
   const hashedPassword = await bcrypt.hash(password, 12);
-  const user = await User.create({
-    name: name.trim(),
-    email: normalizedEmail,
-    password: hashedPassword,
-    role,
-    storeName: role === "seller" ? storeName.trim() : "",
-  });
-  return res.status(201).json({ token: createToken(user.id), user: publicUser(user) });
+  let savedDocument;
+  try {
+    if (req.file) savedDocument = await saveVerificationDocument(req.file);
+    const user = await User.create({
+      name: name.trim(),
+      email: normalizedEmail,
+      password: hashedPassword,
+      role,
+      storeName: role === "seller" ? storeName.trim() : "",
+      phone: role === "delivery" ? phone.trim() : "",
+      verification: savedDocument
+        ? { status: "pending", documentPath: savedDocument.path, documentName: savedDocument.name, documentType: savedDocument.type, submittedAt: new Date() }
+        : { status: "not_required" },
+    });
+    return res.status(201).json({ token: createToken(user.id), user: publicUser(user) });
+  } catch (error) {
+    if (savedDocument) await removeVerificationDocument(savedDocument.path);
+    if (error?.code === 11000) return res.status(409).json({ message: "An account with this email already exists." });
+    throw error;
+  }
 }
 
 export async function login(req, res) {
@@ -73,4 +98,27 @@ export async function login(req, res) {
   }
 
   return res.json({ token: createToken(user.id), user: publicUser(user) });
+}
+
+export async function resubmitVerification(req, res) {
+  const documentError = validateVerificationDocument(req.file);
+  if (documentError) return res.status(400).json({ message: documentError });
+  if (!req.user || !["seller", "delivery"].includes(req.user.role)) return res.status(403).json({ message: "Only sellers and delivery riders need identity review." });
+  if (req.user.verification?.status !== "rejected") return res.status(409).json({ message: "A new document can only be submitted after a rejection." });
+  const nextDocument = await saveVerificationDocument(req.file);
+  const previousDocument = req.user.verification.documentPath;
+  req.user.verification.status = "pending";
+  req.user.verification.documentPath = nextDocument.path;
+  req.user.verification.documentName = nextDocument.name;
+  req.user.verification.documentType = nextDocument.type;
+  req.user.verification.submittedAt = new Date();
+  req.user.verification.reviewNote = "";
+  try {
+    await req.user.save();
+    await removeVerificationDocument(previousDocument);
+  } catch (error) {
+    await removeVerificationDocument(nextDocument.path);
+    throw error;
+  }
+  return res.json({ verificationStatus: "pending", verificationNote: "" });
 }

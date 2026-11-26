@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { apiRequest } from "./api";
-import type { Account, Category, MarketplaceOrder } from "./marketplaceTypes";
+import { apiRequest, assetUrl } from "./api";
+import type { Account, Category, MarketplaceOrder, ProductVariant } from "./marketplaceTypes";
 import { DeliveryProgress } from "./DeliveryProgress";
-import { OrderChat } from "./OrderChat";
+import { MessageCenter, OrderChat } from "./OrderChat";
+import { VerificationNotice } from "./VerificationNotice";
 
 type SellerProduct = {
   _id: string;
@@ -11,6 +12,7 @@ type SellerProduct = {
   price: number;
   stock: number;
   image: string;
+  variants?: ProductVariant[];
 };
 
 type Agent = { _id: string; name: string; email: string };
@@ -23,15 +25,24 @@ type Analytics = {
   unitsInStock?: number;
   bestSellers: Array<{ name: string; unitsSold: number; revenue: number }>;
 };
+type SellerTab = "analytics" | "listing" | "add-product" | "messages" | "delivery-progress";
+type VariantDraft = { id: number; name: string };
 
 const categories: Category[] = ["Face", "Lips", "Eyes", "Eyeshadow", "Eyeliner", "Mascara", "Lash Clusters", "Tools"];
+const sellerTabs: Array<{ id: SellerTab; label: string }> = [
+  { id: "analytics", label: "Analytics" },
+  { id: "listing", label: "Listing" },
+  { id: "add-product", label: "Add a new Product" },
+  { id: "messages", label: "Messages" },
+  { id: "delivery-progress", label: "Delivery Progress" },
+];
 
 function toLocalDateTimeInput(date: Date) {
   const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
   return localDate.toISOString().slice(0, 16);
 }
 
-export function SellerDashboard({ user, onExit }: { user: Account; onExit: () => void }) {
+export function SellerDashboard({ user, onSignOut }: { user: Account; onSignOut: () => void }) {
   const [products, setProducts] = useState<SellerProduct[]>([]);
   const [orders, setOrders] = useState<MarketplaceOrder[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
@@ -39,6 +50,16 @@ export function SellerDashboard({ user, onExit }: { user: Account; onExit: () =>
   const [dispatchAgents, setDispatchAgents] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [activeTab, setActiveTab] = useState<SellerTab>("analytics");
+  const [performanceProduct, setPerformanceProduct] = useState("all");
+  const [variantsEnabled, setVariantsEnabled] = useState(false);
+  const [variantDrafts, setVariantDrafts] = useState<VariantDraft[]>([]);
+
+  const performanceProducts = analytics?.bestSellers ?? [];
+  const chartProducts = performanceProduct === "all"
+    ? performanceProducts
+    : performanceProducts.filter((product) => product.name === performanceProduct);
+  const maxProductRevenue = Math.max(1, ...chartProducts.map((product) => product.revenue));
 
   const refresh = useCallback(async () => {
     const [nextProducts, nextOrders, nextAgents, nextAnalytics] = await Promise.all([
@@ -75,8 +96,18 @@ export function SellerDashboard({ user, onExit }: { user: Account; onExit: () =>
     setBusy(true);
     try {
       const formData = new FormData(form);
+      if (variantsEnabled) {
+        const names = formData.getAll("variantName").map(String);
+        const stocks = formData.getAll("variantStock").map(String);
+        formData.delete("variantName");
+        formData.delete("variantStock");
+        formData.delete("image");
+        formData.append("variants", JSON.stringify(names.map((name, index) => ({ name, stock: stocks[index] }))));
+      }
       await apiRequest<SellerProduct>("/seller/products", { method: "POST", body: formData });
       form.reset();
+      setVariantsEnabled(false);
+      setVariantDrafts([]);
       await refresh();
       setNotice("Product added to your store.");
     } catch (error) {
@@ -97,6 +128,20 @@ export function SellerDashboard({ user, onExit }: { user: Account; onExit: () =>
       setNotice(`${product.name} stock updated.`);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not update stock.");
+    }
+  }
+
+  async function updateVariantStock(product: SellerProduct, variant: ProductVariant, stock: number) {
+    setNotice("");
+    try {
+      await apiRequest<SellerProduct>(`/seller/products/${product._id}/variants/${variant._id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ stock }),
+      });
+      await refresh();
+      setNotice(`${product.name} · ${variant.name} stock updated.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not update shade stock.");
     }
   }
 
@@ -138,129 +183,223 @@ export function SellerDashboard({ user, onExit }: { user: Account; onExit: () =>
   }
 
   return (
-    <main className="portal">
-      <header className="portal-header">
-        <div><p className="eyebrow">Seller studio</p><h1>{user.storeName || user.name}</h1></div>
-        <button className="portal-secondary" type="button" onClick={onExit}>Back to storefront</button>
-      </header>
-      {notice && <p className="portal-notice" role="status">{notice}</p>}
+    <main className="seller-studio">
+      <aside className="seller-sidebar">
+        <div className="seller-sidebar-brand">
+          <span className="wordmark">vellise<span>.</span></span>
+          <strong>{user.storeName || user.name}</strong>
+          <small>Seller studio</small>
+        </div>
+        <nav className="seller-sidebar-nav" aria-label="Seller studio">
+          {sellerTabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              className={activeTab === tab.id ? "active" : ""}
+              aria-pressed={activeTab === tab.id}
+              onClick={() => setActiveTab(tab.id)}
+            >
+              <span>{tab.label}</span>
+              {tab.id === "listing" && <small>{products.length}</small>}
+              {tab.id === "delivery-progress" && <small>{orders.filter((order) => !["delivered", "cancelled"].includes(order.status)).length}</small>}
+            </button>
+          ))}
+        </nav>
+        <div className="seller-sidebar-footer">
+          <span>{user.name}</span>
+          <button type="button" onClick={onSignOut}>Sign out</button>
+        </div>
+      </aside>
 
-      <section className="portal-metrics" aria-label="Store analytics">
-        {[
-          ["Sales", `$${(analytics?.revenue ?? 0).toFixed(2)}`],
-          ["Orders", analytics?.totalOrders ?? 0],
-          ["Delivered", analytics?.deliveredOrders ?? 0],
-          ["Open orders", analytics?.openOrders ?? 0],
-          ["Units in stock", analytics?.unitsInStock ?? 0],
-        ].map(([label, value]) => <article key={label}><span>{label}</span><strong>{value}</strong></article>)}
-      </section>
+      <div className="seller-content">
+        <VerificationNotice user={user} />
+        <header className="portal-header">
+          <div>
+            <p className="eyebrow">{user.storeName || "Your store"}</p>
+            <h1>{sellerTabs.find((tab) => tab.id === activeTab)?.label}</h1>
+            <p className="seller-page-subtitle">Manage your products, orders, and customer conversations.</p>
+          </div>
+          <div className="seller-header-actions"><span className="seller-account-label">Signed in as {user.name}</span></div>
+        </header>
+        {notice && <p className="portal-notice" role="status">{notice}</p>}
 
-      <div className="portal-columns">
-        <section className="portal-panel">
-          <h2>Add a product</h2>
-          <p>Upload a JPEG, PNG, or WebP image (up to 5 MB).</p>
-          <form className="portal-form" onSubmit={submitProduct}>
-            <label>Product name<input name="name" minLength={2} maxLength={100} required /></label>
-            <label>Description<textarea name="description" minLength={5} maxLength={1000} required /></label>
-            <label>Category<select name="category" required defaultValue=""><option value="" disabled>Select a category</option>{categories.map((category) => <option key={category}>{category}</option>)}</select></label>
-            <div className="portal-form-row">
-              <label>Price (USD)<input name="price" type="number" min="0.01" max="100000" step="0.01" required /></label>
-              <label>Initial stock<input name="stock" type="number" min="0" max="100000" step="1" required /></label>
-            </div>
-            <label>Product image<input name="image" type="file" accept="image/jpeg,image/png,image/webp" required /></label>
-            <button className="button button-dark" type="submit" disabled={busy}>{busy ? "Saving..." : "Add product"}</button>
-          </form>
-        </section>
+        {activeTab === "analytics" && (
+          <>
+            {orders.some((order) => order.paymentMethod !== "cash_on_delivery" && order.paymentStatus === "paid") && <section className="portal-panel seller-payment-summary"><div><h2>Online payments</h2><p>Verified payments from GCash orders</p></div><strong>PHP {orders.filter((order) => order.paymentMethod !== "cash_on_delivery" && order.paymentStatus === "paid" && order.sellerPayoutStatus === "pending").reduce((sum, order) => sum + (order.sellerPayoutAmount ?? 0), 0).toFixed(2)}</strong><small>Pending seller settlement · payout is not automatic</small></section>}
+            <section className="portal-metrics seller-metrics" aria-label="Store analytics">
+              {[
+                ["Sales", `PHP ${(analytics?.revenue ?? 0).toFixed(2)}`],
+                ["Orders", analytics?.totalOrders ?? 0],
+                ["Delivered", analytics?.deliveredOrders ?? 0],
+                ["Open orders", analytics?.openOrders ?? 0],
+                ["Units in stock", analytics?.unitsInStock ?? 0],
+              ].map(([label, value]) => <article key={label}><span>{label}</span><strong>{value}</strong></article>)}
+            </section>
+            <section className="portal-panel seller-analytics-panel">
+              <div className="performance-chart-heading">
+                <div>
+                  <h2>Product performance</h2>
+                  <p>Revenue and units from delivered orders</p>
+                </div>
+                <label>Products
+                  <select value={performanceProduct} onChange={(event) => setPerformanceProduct(event.target.value)}>
+                    <option value="all">All products</option>
+                    {performanceProducts.map((product) => <option key={product.name} value={product.name}>{product.name}</option>)}
+                  </select>
+                </label>
+              </div>
+              {chartProducts.length ? (
+                <>
+                  <div className="performance-chart" aria-label="Revenue by product chart">
+                  {chartProducts.map((product) => (
+                    <div className="performance-chart-row" key={product.name}>
+                      <div className="performance-chart-label">
+                        <strong>{product.name}</strong>
+                        <span>{product.unitsSold} {product.unitsSold === 1 ? "unit" : "units"} · PHP {product.revenue.toFixed(2)}</span>
+                      </div>
+                      <div className="performance-chart-track" aria-hidden="true">
+                        <span style={{ width: `${Math.max(3, (product.revenue / maxProductRevenue) * 100)}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                </>
+              ) : <p>No completed sales to show yet.</p>}
+            </section>
+          </>
+        )}
 
-        <section className="portal-panel">
-          <h2>Your inventory <span>({products.length})</span></h2>
-          {products.length === 0 ? <p>No products yet. Add your first product to start selling.</p> : (
-            <div className="portal-product-list">
-              {products.map((product) => (
-                <article className="portal-product" key={product._id}>
-                  <img src={product.image} alt="" />
-                  <div><strong>{product.name}</strong><span>${product.price.toFixed(2)} · {product.category}</span></div>
-                  <div className="seller-product-actions">
-                    <form className="stock-form" onSubmit={(event) => {
+        {activeTab === "listing" && (
+          <section className="portal-panel">
+            <h2>Your inventory <span>({products.length})</span></h2>
+            {products.length === 0 ? <p>No products yet. Add your first product to start selling.</p> : (
+              <div className="portal-product-list">
+                {products.map((product) => (
+                  <article className="portal-product" key={product._id}>
+                    <img src={assetUrl(product.image)} alt="" />
+                    <div className="seller-product-description"><strong>{product.name}</strong><span>PHP {product.price.toFixed(2)} · {product.category}</span>{product.variants?.length ? <div className="variant-inventory">{product.variants.map((variant) => <form className="variant-stock-form" key={variant._id} onSubmit={(event) => {
                       event.preventDefault();
                       const input = new FormData(event.currentTarget).get("stock");
-                      if (typeof input === "string" && /^\d{1,6}$/.test(input)) void updateStock(product, Number(input));
-                      else setNotice("Stock must be a whole number between 0 and 100000.");
-                    }}>
-                      <label className="visually-hidden" htmlFor={`stock-${product._id}`}>Stock for {product.name}</label>
-                      <input id={`stock-${product._id}`} name="stock" type="number" min="0" max="100000" defaultValue={product.stock} />
-                      <button type="submit" className="portal-secondary">Save</button>
-                    </form>
-                    <button type="button" className="portal-secondary" onClick={() => void removeProduct(product)}>Remove</button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-          {analytics?.bestSellers?.length ? (
-            <div className="best-sellers"><h3>Top sellers</h3>{analytics.bestSellers.map((item) => <p key={item.name}>{item.name}<span>{item.unitsSold} sold · ${item.revenue.toFixed(2)}</span></p>)}</div>
-          ) : null}
-        </section>
-      </div>
-
-      <section className="portal-panel portal-orders">
-        <h2>Orders and dispatch</h2>
-        {orders.length === 0 ? <p>No orders yet.</p> : orders.map((order) => (
-          <article className="portal-order" key={order._id}>
-            <div className="portal-order-heading"><strong>Order {order._id.slice(-8).toUpperCase()}</strong><span className={`status-pill status-${order.status}`}>{order.status.replaceAll("_", " ")}</span></div>
-            <p>{order.customer?.name || "Customer"} · {order.items.map((item) => `${item.name} × ${item.quantity}`).join(", ")}</p>
-            <p>{order.deliveryAddress.addressLine}, {order.deliveryAddress.city}, {order.deliveryAddress.region} {order.deliveryAddress.postalCode} · ${order.total.toFixed(2)} COD</p>
-            <p>Estimated delivery: {order.estimatedDeliveryAt
-              ? new Date(order.estimatedDeliveryAt).toLocaleString()
-              : order.status === "placed"
-                ? "Set when approving this order"
-                : "Not available"}</p>
-            <p>Delivery rider: {order.deliveryAgent?.name || "Not assigned yet"}</p>
-            <DeliveryProgress
-              status={order.status}
-              statusHistory={order.statusHistory}
-              locations={order.tracking?.locationHistory}
-            />
-            {order.status !== "cancelled" && <OrderChat orderId={order._id} user={user} />}
-            {order.status === "placed" && (
-              <form className="seller-eta-form" onSubmit={(event) => {
-                event.preventDefault();
-                const formData = new FormData(event.currentTarget);
-                const localEstimate = formData.get("estimatedDeliveryAt");
-                if (typeof localEstimate !== "string" || !localEstimate) {
-                  setNotice("Choose an estimated delivery date and time.");
-                  return;
-                }
-                const estimate = new Date(localEstimate);
-                if (!Number.isFinite(estimate.getTime())) {
-                  setNotice("Choose a valid estimated delivery date and time.");
-                  return;
-                }
-                void updateOrder(order, "confirm", estimate.toISOString());
-              }}>
-                <label>Estimated delivery date and time
-                  <input
-                    type="datetime-local"
-                    name="estimatedDeliveryAt"
-                    min={toLocalDateTimeInput(new Date(Date.now() + 60 * 60 * 1000))}
-                    max={toLocalDateTimeInput(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000))}
-                    required
-                  />
-                </label>
-                <button className="portal-secondary" type="submit">Approve order</button>
-              </form>
-            )}
-            {order.status === "confirmed" && (
-              <div className="dispatch-controls">
-                <label>Delivery agent<select value={dispatchAgents[order._id] || ""} onChange={(event) => setDispatchAgents((current) => ({ ...current, [order._id]: event.target.value }))}>
-                  <option value="">Select an agent</option>{agents.map((agent) => <option value={agent._id} key={agent._id}>{agent.name} · {agent.email}</option>)}
-                </select></label>
-                <button className="portal-secondary" type="button" onClick={() => void updateOrder(order, "dispatch")}>Hand off for pickup</button>
+                      if (typeof input === "string" && /^\d{1,6}$/.test(input)) void updateVariantStock(product, variant, Number(input));
+                      else setNotice("Shade stock must be a whole number between 0 and 100000.");
+                    }}><img src={assetUrl(variant.image)} alt="" /><strong>{variant.name}</strong><label className="visually-hidden" htmlFor={`stock-${variant._id}`}>Stock for {variant.name}</label><input id={`stock-${variant._id}`} name="stock" type="number" min="0" max="100000" defaultValue={variant.stock} /><button type="submit" className="portal-secondary">Save</button></form>)}</div> : null}</div>
+                    <div className="seller-product-actions">
+                      {!product.variants?.length && <form className="stock-form" onSubmit={(event) => {
+                        event.preventDefault();
+                        const input = new FormData(event.currentTarget).get("stock");
+                        if (typeof input === "string" && /^\d{1,6}$/.test(input)) void updateStock(product, Number(input));
+                        else setNotice("Stock must be a whole number between 0 and 100000.");
+                      }}>
+                        <label className="visually-hidden" htmlFor={`stock-${product._id}`}>Stock for {product.name}</label>
+                        <input id={`stock-${product._id}`} name="stock" type="number" min="0" max="100000" defaultValue={product.stock} />
+                        <button type="submit" className="portal-secondary">Save</button>
+                      </form>}
+                      <button type="button" className="portal-secondary" onClick={() => void removeProduct(product)}>Remove</button>
+                    </div>
+                  </article>
+                ))}
               </div>
             )}
-          </article>
-        ))}
-      </section>
+          </section>
+        )}
+
+        {activeTab === "add-product" && (
+          <section className="portal-panel seller-add-product">
+            <h2>Add a new Product</h2>
+            <p>Upload JPEG, PNG, or WebP images up to 5 MB each. Add up to 8 extra product photos, and give each shade its own photo and stock.</p>
+            <form className="portal-form" onSubmit={submitProduct}>
+              <label>Product name<input name="name" minLength={2} maxLength={100} required /></label>
+              <label>Description<textarea name="description" minLength={5} maxLength={1000} required /></label>
+              <label>More product photos (optional)<input name="galleryImages" type="file" accept="image/jpeg,image/png,image/webp" multiple /></label>
+              <label>Category<select name="category" required defaultValue=""><option value="" disabled>Select a category</option>{categories.map((category) => <option key={category}>{category}</option>)}</select></label>
+              <div className="portal-form-row">
+                <label>Price (PHP)<input name="price" type="number" min="0.01" max="100000" step="0.01" required /></label>
+                {!variantsEnabled && <label>Initial stock<input name="stock" type="number" min="0" max="100000" step="1" required /></label>}
+              </div>
+              <label className="variant-toggle"><input type="checkbox" checked={variantsEnabled} onChange={(event) => {
+                const enabled = event.target.checked;
+                setVariantsEnabled(enabled);
+                setVariantDrafts(enabled ? [{ id: Date.now(), name: "Shade 1" }] : []);
+              }} /><span>This product has shade/options</span></label>
+              {variantsEnabled ? <div className="product-variant-editor"><div className="product-variant-editor-heading"><strong>Shade options</strong><span>Each option has its own photo and stock.</span></div>{variantDrafts.map((variant, index) => <fieldset className="product-variant-fieldset" key={variant.id}>
+                <legend>Option {index + 1}</legend>
+                <label>Shade name<input name="variantName" minLength={1} maxLength={40} defaultValue={variant.name} placeholder={`Shade ${index + 1}`} required /></label>
+                <div className="portal-form-row"><label>Stock<input name="variantStock" type="number" min="0" max="100000" step="1" defaultValue="0" required /></label><label>Shade image<input name="variantImages" type="file" accept="image/jpeg,image/png,image/webp" required /></label></div>
+                <button className="portal-secondary variant-remove-button" type="button" disabled={variantDrafts.length === 1} onClick={() => setVariantDrafts((items) => items.filter((item) => item.id !== variant.id))}>Remove option</button>
+              </fieldset>)}<button className="portal-secondary variant-add-button" type="button" disabled={variantDrafts.length >= 8} onClick={() => setVariantDrafts((items) => [...items, { id: Date.now() + items.length, name: `Shade ${items.length + 1}` }])}>+ Add another shade</button></div>
+                : <label>Product image<input name="image" type="file" accept="image/jpeg,image/png,image/webp" required /></label>}
+              <button className="button button-dark" type="submit" disabled={busy}>{busy ? "Saving..." : "Add product"}</button>
+            </form>
+          </section>
+        )}
+
+        {activeTab === "messages" && <MessageCenter orders={orders} user={user} />}
+
+        {activeTab === "delivery-progress" && (
+          <section className="portal-panel portal-orders">
+            <h2>Delivery Progress</h2>
+            {orders.length === 0 ? <p>No orders yet.</p> : orders.map((order) => (
+              <article className="portal-order" key={order._id}>
+                <div className="portal-order-heading"><strong>Order {order._id.slice(-8).toUpperCase()}</strong><span className={`status-pill status-${order.status}`}>{order.status.replaceAll("_", " ")}</span></div>
+                <p>{order.customer?.name || "Customer"} · {order.items.map((item) => `${item.name}${item.variantName ? ` · ${item.variantName}` : ""} × ${item.quantity}`).join(", ")}</p>
+                <p>{order.deliveryAddress.addressLine}, {order.deliveryAddress.city}, {order.deliveryAddress.region} {order.deliveryAddress.postalCode} · Items PHP {order.subtotal.toFixed(2)} · Delivery PHP {order.deliveryFee.toFixed(2)} · PHP {order.total.toFixed(2)} COD</p>
+                {order.voucherCode && (order.discountAmount ?? 0) > 0 && (
+                  <p>Voucher {order.voucherCode}: −PHP {(order.discountAmount ?? 0).toFixed(2)}</p>
+                )}
+                <p>Estimated delivery: {order.estimatedDeliveryAt
+                  ? new Date(order.estimatedDeliveryAt).toLocaleString()
+                  : order.status === "placed"
+                    ? "Set when approving this order"
+                    : "Not available"}</p>
+                <p>Delivery rider: {order.deliveryAgent?.name || "Not assigned yet"}{order.deliveryAgent?.phone ? ` · ${order.deliveryAgent.phone}` : ""}</p>
+                <DeliveryProgress
+                  status={order.status}
+                  statusHistory={order.statusHistory}
+                  locations={order.tracking?.locationHistory}
+                  deliveryAddress={order.deliveryAddress}
+                />
+                {order.status !== "cancelled" && <OrderChat orderId={order._id} user={user} order={order} />}
+                {order.status === "placed" && (
+                  <form className="seller-eta-form" onSubmit={(event) => {
+                    event.preventDefault();
+                    const formData = new FormData(event.currentTarget);
+                    const localEstimate = formData.get("estimatedDeliveryAt");
+                    if (typeof localEstimate !== "string" || !localEstimate) {
+                      setNotice("Choose an estimated delivery date and time.");
+                      return;
+                    }
+                    const estimate = new Date(localEstimate);
+                    if (!Number.isFinite(estimate.getTime())) {
+                      setNotice("Choose a valid estimated delivery date and time.");
+                      return;
+                    }
+                    void updateOrder(order, "confirm", estimate.toISOString());
+                  }}>
+                    <label>Estimated delivery date and time
+                      <input
+                        type="datetime-local"
+                        name="estimatedDeliveryAt"
+                        min={toLocalDateTimeInput(new Date(Date.now() + 60 * 60 * 1000))}
+                        max={toLocalDateTimeInput(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000))}
+                        required
+                      />
+                    </label>
+                    <button className="portal-secondary" type="submit">Approve order</button>
+                  </form>
+                )}
+                {order.status === "confirmed" && (
+                  <div className="dispatch-controls">
+                    <label>Delivery agent<select value={dispatchAgents[order._id] || ""} onChange={(event) => setDispatchAgents((current) => ({ ...current, [order._id]: event.target.value }))}>
+                      <option value="">Select an agent</option>{agents.map((agent) => <option value={agent._id} key={agent._id}>{agent.name} · {agent.email}</option>)}
+                    </select></label>
+                    <button className="portal-secondary" type="button" onClick={() => void updateOrder(order, "dispatch")}>Hand off for pickup</button>
+                  </div>
+                )}
+              </article>
+            ))}
+          </section>
+        )}
+      </div>
     </main>
   );
 }

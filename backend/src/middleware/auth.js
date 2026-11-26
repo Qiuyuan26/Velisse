@@ -33,3 +33,10 @@ export function requireRole(...roles) {
     return next();
   };
 }
+
+export function requireVerified(req, res, next) {
+  if (req.user?.role !== "admin" && req.user?.verification?.status !== "approved") {
+    return res.status(403).json({ message: "Your identity document is still awaiting admin approval." });
+  }
+  return next();
+}

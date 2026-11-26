@@ -9,11 +9,32 @@ coverage/
 
 # Seller-uploaded product images are local development data
 backend/uploads/
+backend/private_uploads/
 
 # Local environment files
 .env
 .env.*
 !.env.example
+
+# Local credentials and private keys
+secrets/
+*.crt
+*.cer
+*.der
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# Local databases and logs
+*.db
+*.sqlite
+*.sqlite3
+*.log
+logs/
 
 # Logs
 npm-debug.log*

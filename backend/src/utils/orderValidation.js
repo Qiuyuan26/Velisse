@@ -2,6 +2,28 @@ import mongoose from "mongoose";
 import { exactKeys, validText } from "./validation.js";
 
 const addressFields = ["name", "phone", "addressLine", "city", "region", "postalCode"];
+export const welcomeVoucherCode = "HELLOVELLise";
+const welcomeVoucherDiscountRate = 0.1;
+
+export function validateVoucherCode(value) {
+  if (value === undefined || (typeof value === "string" && value.trim() === "")) return "";
+  if (typeof value !== "string" || value.trim().length > 40) return "Enter a valid voucher code.";
+  if (value.trim().toUpperCase() !== welcomeVoucherCode.toUpperCase()) {
+    return "That voucher code is not valid.";
+  }
+  return "";
+}
+
+export function normalizeVoucherCode(value) {
+  return typeof value === "string" && value.trim().toUpperCase() === welcomeVoucherCode.toUpperCase()
+    ? welcomeVoucherCode
+    : "";
+}
+
+export function calculateVoucherDiscount(subtotal, voucherCode) {
+  if (normalizeVoucherCode(voucherCode) !== welcomeVoucherCode) return 0;
+  return Number((subtotal * welcomeVoucherDiscountRate).toFixed(2));
+}
 
 export function validateDeliveryAddress(address) {
   const bodyError = exactKeys(address, addressFields, "Delivery address");
@@ -28,11 +50,13 @@ export function validateOrderItems(items) {
   }
   const seen = new Set();
   for (const item of items) {
-    const bodyError = exactKeys(item, ["productId", "quantity"], "Order item");
+    const bodyError = exactKeys(item, ["productId", "quantity", "variantId"], "Order item");
     if (bodyError) return bodyError;
     if (!mongoose.isValidObjectId(item.productId)) return "Each order item must have a valid product id.";
-    if (seen.has(String(item.productId))) return "Each product may only appear once in an order.";
-    seen.add(String(item.productId));
+    if (item.variantId !== undefined && !mongoose.isValidObjectId(item.variantId)) return "Each product shade must have a valid id.";
+    const itemKey = `${item.productId}:${item.variantId || "base"}`;
+    if (seen.has(itemKey)) return "Each product shade may only appear once in an order.";
+    seen.add(itemKey);
     if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 20) {
       return "Product quantity must be a whole number between 1 and 20.";
     }

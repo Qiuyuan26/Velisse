@@ -5,11 +5,15 @@ import { validateOrderMessage } from "../utils/deliveryValidation.js";
 
 async function findParticipatingOrder(orderId, user) {
   if (!mongoose.isValidObjectId(orderId)) return { error: "Invalid order id.", status: 400 };
-  const order = await Order.findById(orderId).select("customer seller");
+  const order = await Order.findById(orderId).select("customer seller deliveryAgent");
   if (!order) return { error: "Order not found.", status: 404 };
   const isCustomer = user.role === "customer" && String(order.customer) === user.id;
   const isSeller = user.role === "seller" && String(order.seller) === user.id;
-  if (!isCustomer && !isSeller) return { error: "Only the buyer and seller on this order can access its messages.", status: 403 };
+  const isAssignedRider = user.role === "delivery" && String(order.deliveryAgent) === user.id;
+  const isAdmin = user.role === "admin";
+  if (!isCustomer && !isSeller && !isAssignedRider && !isAdmin) {
+    return { error: "Only the buyer, seller, and assigned delivery rider on this order can access its messages.", status: 403 };
+  }
   return { order };
 }
 

@@ -8,6 +8,13 @@ export type Category =
   | "Lash Clusters"
   | "Tools";
 
+export type ProductVariant = {
+  _id: string;
+  name: string;
+  image: string;
+  stock: number;
+};
+
 export type Product = {
   id: number | string;
   name: string;
@@ -15,10 +22,12 @@ export type Product = {
   category: Category;
   price: number;
   image: string;
+  images?: string[];
   imageAlt: string;
   badge?: string;
   tone: string;
   stock?: number;
+  variants?: ProductVariant[];
   sellerId?: string;
   sellerName?: string;
 };
@@ -27,13 +36,29 @@ export type Account = {
   id: string;
   name: string;
   email: string;
-  role: "customer" | "seller" | "delivery";
+  role: "customer" | "seller" | "delivery" | "admin";
   storeName?: string;
+  phone?: string;
+  verificationStatus?: "not_required" | "pending" | "approved" | "rejected";
+  verificationNote?: string;
+};
+
+export type ShippingAddress = {
+  name: string;
+  phone: string;
+  addressLine: string;
+  city: string;
+  region: string;
+  postalCode: string;
+};
+
+export type CustomerProfile = Account & {
+  shippingAddress: ShippingAddress | null;
 };
 
 export type MarketplaceOrder = {
   _id: string;
-  items: Array<{ name: string; quantity: number; unitPrice: number; image: string }>;
+  items: Array<{ name: string; variantName?: string; quantity: number; unitPrice: number; image: string }>;
   deliveryAddress: {
     name: string;
     phone: string;
@@ -43,12 +68,16 @@ export type MarketplaceOrder = {
     postalCode: string;
   };
   subtotal: number;
+  voucherCode?: string;
+  discountAmount?: number;
   deliveryFee: number;
   total: number;
   estimatedDeliveryAt?: string | null;
   status: string;
   paymentMethod: string;
   paymentStatus: string;
+  sellerPayoutAmount?: number;
+  sellerPayoutStatus?: string;
   createdAt: string;
   tracking?: {
     currentLocation?: DeliveryLocation | null;
@@ -60,8 +89,8 @@ export type MarketplaceOrder = {
     actor?: { name: string; role: string };
   }>;
   customer?: { name: string; email?: string };
-  seller?: { storeName?: string };
-  deliveryAgent?: { name: string };
+  seller?: { _id?: string; storeName?: string };
+  deliveryAgent?: { _id?: string; name: string; phone?: string };
 }
 
 export type DeliveryLocation = {

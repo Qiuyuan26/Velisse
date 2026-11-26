@@ -5,9 +5,15 @@ import {
   validateEstimatedDeliveryAt,
   validateOrderMessage,
 } from "../src/utils/deliveryValidation.js";
-import { validateDeliveryAddress, validateOrderItems } from "../src/utils/orderValidation.js";
+import {
+  calculateVoucherDiscount,
+  normalizeVoucherCode,
+  validateDeliveryAddress,
+  validateOrderItems,
+  validateVoucherCode,
+} from "../src/utils/orderValidation.js";
 import { normalizeProductInput, validateProductInput } from "../src/utils/productValidation.js";
-import { exactKeys, validEmail, validPassword, validPrice, validStock } from "../src/utils/validation.js";
+import { exactKeys, validEmail, validPassword, validPhone, validPrice, validStock } from "../src/utils/validation.js";
 
 test("account validation rejects malformed emails and weak passwords", () => {
   assert.equal(validEmail("shopper@example.com"), true);
@@ -19,6 +25,8 @@ test("account validation rejects malformed emails and weak passwords", () => {
   assert.equal(validPassword("lowercase123"), false);
   assert.equal(validPassword("NoNumberHere"), false);
   assert.equal(validPassword(`StrongPass1${"x".repeat(64)}`), false);
+  assert.equal(validPhone("+63 917 123 4567"), true);
+  assert.equal(validPhone("123"), false);
 });
 
 test("prices and stock accept only bounded currency and whole-number values", () => {
@@ -76,6 +84,21 @@ test("orders require unique products and integer quantities within limits", () =
   assert.match(validateOrderItems([{ productId: id, quantity: 1 }, { productId: id, quantity: 2 }]), /once/);
   assert.match(validateOrderItems([{ productId: id, quantity: 1, unitPrice: 1 }]), /Unexpected/);
   assert.match(validateOrderItems([]), /between 1 and 20/);
+});
+
+test("the welcome voucher is case-insensitive, strict, and discounts only the subtotal", () => {
+  assert.equal(validateVoucherCode(undefined), "");
+  assert.equal(validateVoucherCode(""), "");
+  assert.equal(validateVoucherCode(" hellovellise "), "");
+  assert.equal(validateVoucherCode("NOT-A-VOUCHER"), "That voucher code is not valid.");
+  assert.match(validateVoucherCode(123), /valid voucher/);
+  assert.match(validateVoucherCode("x".repeat(41)), /valid voucher/);
+  assert.equal(normalizeVoucherCode("hellovellise"), "HELLOVELLise");
+  assert.equal(normalizeVoucherCode("wrong"), "");
+  assert.equal(calculateVoucherDiscount(32.5, "HELLOVELLise"), 3.25);
+  assert.equal(calculateVoucherDiscount(19.99, "HELLOVELLise"), 2);
+  assert.equal(calculateVoucherDiscount(32.5, ""), 0);
+  assert.equal(calculateVoucherDiscount(32.5, "wrong"), 0);
 });
 
 test("live delivery locations require bounded numeric coordinates", () => {
