@@ -8,7 +8,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     server: {
-      proxy: Object.fromEntries(["/api", "/images", "/uploads"].map((path) => [path, {
+      proxy: Object.fromEntries(["/api", "/uploads"].map((path) => [path, {
         target: apiTarget,
         changeOrigin: true,
       }])),

@@ -70,7 +70,7 @@ npm run dev
 
 To restore the default catalog, run `npm run seed` from `backend/`. This creates the login `seller@vellise.local` and adds any missing default listings under the `Vellise Beauty` store without overwriting existing products. Optionally set `SEED_SELLER_PASSWORD` in `backend/.env` to choose its password; if unset, the script generates a password and prints it once. Save that password to sign in as the seller. The seed command is safe to rerun.
 
-The frontend proxies API requests and local product images to the backend on port 5000.
+The frontend serves checked-in catalog images locally and proxies API requests and seller uploads to the backend on port 5000. The backend must be running for products, accounts, and other marketplace features; if it is unavailable, the page displays a clear API connection message.
 
 ## Deployment configuration
 
