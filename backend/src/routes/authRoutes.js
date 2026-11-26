@@ -1,10 +1,13 @@
 import { Router } from "express";
-import { login, register } from "../controllers/authController.js";
+import { login, register, resubmitVerification } from "../controllers/authController.js";
 import asyncHandler from "../utils/asyncHandler.js";
+import verificationUpload from "../middleware/verificationUpload.js";
+import { authenticate, requireRole } from "../middleware/auth.js";
 
 const router = Router();
 
-router.post("/register", asyncHandler(register));
+router.post("/register", verificationUpload.single("verificationDocument"), asyncHandler(register));
 router.post("/login", asyncHandler(login));
+router.post("/verification-document", asyncHandler(authenticate), requireRole("seller", "delivery"), verificationUpload.single("verificationDocument"), asyncHandler(resubmitVerification));
 
 export default router;

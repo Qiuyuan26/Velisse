@@ -51,7 +51,7 @@ Currently under development.
 
 ## Backend
 
-The Express/MongoDB API lives in `backend/`. Install MongoDB locally or provide a MongoDB connection string, then start the API and frontend in separate terminals:
+The Express/MongoDB marketplace API lives in `backend/`. Install MongoDB locally or provide a MongoDB connection string, then start the API and frontend in separate terminals:
 
 ```sh
 cd backend
@@ -68,7 +68,51 @@ npm install
 npm run dev
 ```
 
-The frontend proxies `/api` requests to the backend on port 5000. API routes include `GET /api/health`, `GET /api/products`, `POST /api/auth/register`, `POST /api/auth/login`, and `POST /api/newsletter`. Products are stored in MongoDB; the current storefront catalog remains the frontend demo catalog.
+To restore the default catalog, run `npm run seed` from `backend/`. This creates the login `seller@vellise.local` and adds any missing default listings under the `Vellise Beauty` store without overwriting existing products. Optionally set `SEED_SELLER_PASSWORD` in `backend/.env` to choose its password; if unset, the script generates a password and prints it once. Save that password to sign in as the seller. The seed command is safe to rerun.
+
+The frontend proxies API requests and local product images to the backend on port 5000.
+
+## Deployment configuration
+
+The frontend and API can be hosted separately. Build the frontend with `VITE_API_URL` set to the backend's public origin (for example, `https://api.example.com`, with no trailing slash). This is a build-time setting. The backend must set `MONGODB_URI` to a reachable MongoDB database, `JWT_SECRET` to a long private secret, and `CLIENT_ORIGIN` to the frontend's public origin. Multiple allowed frontend origins can be separated with commas. The hosting provider supplies `PORT`.
+
+The checked-in catalog images are served by the backend from the repository's `images/` directory. If sellers upload images in production, attach persistent storage to the backend and set `UPLOADS_DIR` to its mount path; without persistent storage, uploaded files may be lost when the service restarts or redeploys. Copy `frontend/.env.example` to `frontend/.env` for local settings and use `backend/.env.example` as the backend environment template. Never commit real secrets or production connection strings.
+
+Run the backend's focused validation tests with `cd backend` followed by `npm test`.
+
+### Marketplace features
+
+- Customer, seller, and delivery-person accounts; passwords are hashed and protected routes require a JWT.
+- Registration validates email and role-specific details; sellers need a store name and delivery riders need a phone number. Sellers and riders submit a JPG, PNG, or PDF identity/business document (10 MB max) and remain pending until admin review. Document files are kept in private storage, outside public uploads. Biometric data is not collected.
+- Sellers upload JPEG/PNG/WebP product images (5 MB each, up to 8 shade images per listing); shade options have their own names and stock. Buyers select the shade from the product card, and the selected shade is saved to the order. Active listings appear in the public storefront and refresh for buyers/guests. Sellers manage stock, confirm orders, assign delivery people, and view sales/inventory analytics.
+- The optional seed command restores the 52 default demo products under the `seller@vellise.local` demo seller.
+- Buyers can view their account details, save an editable shipping address for checkout, browse seller listings, place cash-on-delivery orders, track delivery status, and cancel orders before seller approval.
+- Buyers can apply `HELLOVELLise` to their first successful order for 10% off the item subtotal (the ₱50 standard delivery fee is not discounted). Cancelled orders release the voucher; the backend validates usage and calculates the final total.
+- Seller approval requires a future estimated delivery date/time; buyers see that estimate and a waiting-for-rider placeholder until a delivery person is assigned.
+- Approved delivery riders see assigned deliveries, confirm pickup, update transit status, and mark delivery/COD collection. Seller listing, dispatch, and rider delivery actions are gated until approval.
+- Buyers can report the seller or assigned rider connected to an order. Reports go to the admin review queue.
+- Admin accounts cannot be created through public signup. Configure the first admin with `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `backend/.env`; an authenticated admin can create additional admin accounts and review documents and reports. Set `PRIVATE_UPLOADS_DIR` to persistent private storage when deploying.
+- Buyers, sellers, and assigned delivery riders have Messages tabs with per-order conversations; riders can contact the seller for assigned orders. Open conversations refresh every 5 seconds.
+- Delivery people can explicitly share GPS while an assigned order is picked up/in transit. Buyers and sellers see a Google Maps route and timestamped status progress, refreshed every 10 seconds. GPS sharing requires browser permission and HTTPS (localhost is allowed); the latest 240 location points are retained per order.
+- Stock is checked and reserved when an order is placed, then restored if the customer cancels before seller confirmation.
+
+### API routes
+
+- `GET /api/health`
+- `POST /api/auth/register` (`role`: `customer`, `seller`, or `delivery`; sellers/riders upload `verificationDocument` as multipart form data); `POST /api/auth/login`; `POST /api/auth/verification-document` (resubmit after rejection)
+- `GET /api/products`, `GET /api/products/:id`
+- Customer: `POST /api/orders` (optional `voucherCode`), `GET /api/orders`, `PATCH /api/orders/:id/cancel`
+- Customer: `GET /api/profile`, `PATCH /api/profile/shipping-address`
+- Buyer/seller on the order: `GET /api/messages/:orderId`, `POST /api/messages/:orderId`
+- Seller: `/api/seller/products`, `GET /api/seller/orders`, `PATCH /api/seller/orders/:id/confirm` (estimated delivery required), `PATCH /api/seller/orders/:id/dispatch`, `/api/seller/analytics`, `/api/seller/delivery-agents`
+- Delivery: `GET /api/delivery/orders`, `PATCH /api/delivery/orders/:id/status`, `PATCH /api/delivery/orders/:id/location`
+- Buyer reports: `POST /api/reports`
+- Admin (admin JWT required): `GET /api/admin/verifications`, `GET /api/admin/verifications/:id/document`, `PATCH /api/admin/verifications/:id`, `GET /api/admin/reports`, `PATCH /api/admin/reports/:id`, `GET /api/admin/message-orders`, `GET/POST /api/admin/admins`. Admins can join order messages with the buyer and seller.
+- `POST /api/newsletter`
+
+All product and order amounts are displayed in Philippine pesos (PHP). Checkout supports cash on delivery and GCash through PayMongo hosted checkout. Add `PAYMONGO_SECRET_KEY` and `PAYMONGO_WEBHOOK_SECRET` to the backend environment; configure PayMongo to send `checkout_session.payment.paid` events to `/api/webhooks/paymongo`. This implementation accepts test-mode keys only. Payment details are entered on PayMongo, never stored by Velisse. A verified payment appears in the seller pending settlement total; this app does not automatically transfer funds to seller bank/e-wallet accounts, so production marketplace payouts need an approved payout/transfer flow and seller onboarding. Delivery uses a flat ₱50 standard fee; no external courier rate API is configured. Delivery maps use the Google Maps JavaScript API; set `VITE_GOOGLE_MAPS_API_KEY` in `frontend/.env.local` for local development and as a frontend build environment variable in production. Enable the Maps JavaScript, Geocoding, and Routes APIs in the same Google Cloud project; restrict the key to the app HTTP referrers ([Google setup guide](https://developers.google.com/maps/documentation/javascript/get-api-key)). The buyer and seller map shows the rider last GPS location, animates between received GPS updates, marks the buyer address, and draws the road route. GPS sharing is opt-in and stops when the delivery is completed or the delivery dashboard is closed. Product uploads are stored in `backend/uploads/` for local development and are intentionally git-ignored. Verification documents are stored separately in `backend/private_uploads/` by default; set `PRIVATE_UPLOADS_DIR` to private persistent storage in production.
+
+Government ID and verification documents are sensitive personal information. Deployments should use access-controlled persistent storage, HTTPS, limited administrator access, and a retention/deletion policy appropriate to local requirements. The MVP provides private file access controls and admin review but does not perform biometric identity checks or connect to a third-party identity verification provider.
 
 ## License
 

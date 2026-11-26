@@ -1,9 +1,11 @@
 import NewsletterSubscriber from "../models/NewsletterSubscriber.js";
+import { exactKeys, validEmail } from "../utils/validation.js";
 
 export async function subscribe(req, res) {
-  const { email } = req.body;
-  if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-    return res.status(400).json({ message: "Enter a valid email address." });
+  const { email } = req.body ?? {};
+  const bodyError = exactKeys(req.body, ["email"]);
+  if (bodyError || !validEmail(email)) {
+    return res.status(400).json({ message: bodyError || "Enter a valid email address." });
   }
 
   try {
