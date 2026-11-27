@@ -4,12 +4,13 @@ import { CustomerOrders } from "./CustomerOrders";
 import { DeliveryDashboard } from "./DeliveryDashboard";
 import { SellerDashboard } from "./SellerDashboard";
 import { AdminDashboard } from "./AdminDashboard";
+import { BuyerMessageBell } from "./BuyerMessageBell";
 import type { Account, MarketplaceOrder, Product, ProductVariant, ShippingAddress } from "./marketplaceTypes";
 
 type Cart = Record<string, number>;
 type CartLine = Product & { cartKey: string; variantId?: string; variantName?: string };
 type Dashboard = "seller" | "delivery" | "admin" | "orders" | null;
-type CustomerTab = "profile" | "delivery" | "messages";
+type CustomerTab = "profile" | "orders" | "messages";
 type ApiProduct = Product & { _id: string; seller: { _id: string; storeName: string } };
 
 function emptyShippingAddress(name = ""): ShippingAddress {
@@ -20,13 +21,15 @@ function isCompleteShippingAddress(address: ShippingAddress | null): address is 
   if (!address) return false;
   const value = (field: keyof ShippingAddress) => address[field].trim();
   const phone = value("phone");
-  const phoneDigits = phone.replace(/\D/g, "").length;
-  return value("name").length >= 2 && value("name").length <= 80
-    && /^\+?[0-9][0-9\s()-]{6,19}$/.test(phone) && phoneDigits >= 7 && phoneDigits <= 15
-    && value("addressLine").length >= 5 && value("addressLine").length <= 200
-    && value("city").length >= 2 && value("city").length <= 80
+  const name = value("name");
+  const addressLine = value("addressLine");
+  const city = value("city");
+  return name.length >= 2 && name.length <= 80 && !/\d/.test(name)
+    && /^09\d{9}$/.test(phone)
+    && addressLine.length >= 5 && addressLine.length <= 200 && !/^\d+$/.test(addressLine)
+    && city.length >= 2 && city.length <= 80 && !/^\d+$/.test(city)
     && value("region").length >= 2 && value("region").length <= 80
-    && /^(?=.*[A-Za-z0-9])[A-Za-z0-9 -]{3,12}$/.test(value("postalCode"));
+    && /^\d{4}$/.test(value("postalCode"));
 }
 
 const categories = [
@@ -359,7 +362,7 @@ function App() {
   const [dashboard, setDashboard] = useState<Dashboard>(() =>
     currentUser?.role === "seller" ? "seller" : currentUser?.role === "delivery" ? "delivery" : currentUser?.role === "admin" ? "admin" : null,
   );
-  const [customerTab, setCustomerTab] = useState<CustomerTab>("delivery");
+  const [customerTab, setCustomerTab] = useState<CustomerTab>("orders");
   const [newsletterJoined, setNewsletterJoined] = useState(false);
   const [newsletterNotice, setNewsletterNotice] = useState("");
   const [accountMode, setAccountMode] = useState<"login" | "signup">("login");
@@ -599,7 +602,7 @@ function App() {
       setVoucherNotice("");
       setCartOpen(false);
       setCheckoutOpen(false);
-      setCustomerTab("delivery");
+      setCustomerTab("orders");
       setDashboard("orders");
     } catch (error) {
       setCheckoutNotice(error instanceof Error ? error.message : "The order could not be placed.");
@@ -658,27 +661,45 @@ function App() {
   }
 
   if (dashboard === "seller" && currentUser?.role === "seller") {
-    return <SellerDashboard user={currentUser} onSignOut={signOut} />;
+    return (
+      <>
+        <RibbonCursor />
+        <SellerDashboard user={currentUser} onSignOut={signOut} />
+      </>
+    );
   }
   if (dashboard === "delivery" && currentUser?.role === "delivery") {
-    return <DeliveryDashboard user={currentUser} onSignOut={signOut} />;
+    return (
+      <>
+        <RibbonCursor />
+        <DeliveryDashboard user={currentUser} onSignOut={signOut} />
+      </>
+    );
   }
   if (dashboard === "admin" && currentUser?.role === "admin") {
-    return <AdminDashboard user={currentUser} onSignOut={signOut} />;
+    return (
+      <>
+        <RibbonCursor />
+        <AdminDashboard user={currentUser} onSignOut={signOut} />
+      </>
+    );
   }
   if (dashboard === "orders" && currentUser?.role === "customer") {
     return (
-      <CustomerOrders
-        user={currentUser}
-        initialTab={customerTab}
-        onExit={() => setDashboard(null)}
-        onShippingAddressSaved={(address) => {
-          setShippingAddress(address);
-          setSavedShippingAddress(address);
-          setUseSavedAddress(isCompleteShippingAddress(address));
-          setProfileAddressLoading(false);
-        }}
-      />
+      <>
+        <RibbonCursor />
+        <CustomerOrders
+          user={currentUser}
+          initialTab={customerTab}
+          onExit={() => setDashboard(null)}
+          onShippingAddressSaved={(address) => {
+            setShippingAddress(address);
+            setSavedShippingAddress(address);
+            setUseSavedAddress(isCompleteShippingAddress(address));
+            setProfileAddressLoading(false);
+          }}
+        />
+      </>
     );
   }
 
@@ -698,7 +719,7 @@ function App() {
           <a href="#shop" onClick={() => setActiveCategory("Lips")}>Lips</a>
           {currentUser?.role === "customer" && (
             <button type="button" onClick={() => {
-              setCustomerTab("delivery");
+              setCustomerTab("orders");
               setDashboard("orders");
             }}>My orders</button>
           )}
@@ -750,6 +771,10 @@ function App() {
               <span className="bag-count">{itemCount}</span>
             </button>
           )}
+          {currentUser?.role === "customer" && <BuyerMessageBell user={currentUser} onClick={() => {
+            setCustomerTab("messages");
+            setDashboard("orders");
+          }} />}
           {currentUser && (
             <div className="profile-menu" ref={profileMenuRef}>
               <button
@@ -1019,14 +1044,14 @@ function App() {
                         {voucherNotice && <small role="status">{voucherNotice}</small>}
                       </div>
                       {(!hasCompleteSavedAddress || !useSavedAddress) && <>
-                      <label>Recipient name<input name="name" value={shippingAddress.name} onChange={(event) => setShippingAddress((address) => ({ ...address, name: event.target.value }))} minLength={2} maxLength={80} required /></label>
-                      <label>Phone number<input name="phone" type="tel" value={shippingAddress.phone} onChange={(event) => setShippingAddress((address) => ({ ...address, phone: event.target.value }))} pattern="\\+?[0-9][0-9\\s()\\-]{6,19}" title="Enter a valid phone number" required /></label>
-                      <label>Street address<input name="addressLine" value={shippingAddress.addressLine} onChange={(event) => setShippingAddress((address) => ({ ...address, addressLine: event.target.value }))} minLength={5} maxLength={200} required /></label>
+                      <label>Recipient name<input name="name" value={shippingAddress.name} onChange={(event) => setShippingAddress((address) => ({ ...address, name: event.target.value }))} minLength={2} maxLength={80} pattern="[^0-9]*" title="Recipient name must not contain numbers" required /></label>
+                      <label>Phone number<input name="phone" type="tel" inputMode="numeric" value={shippingAddress.phone} onChange={(event) => setShippingAddress((address) => ({ ...address, phone: event.target.value }))} minLength={11} maxLength={11} pattern="09[0-9]{9}" title="Enter an 11-digit mobile number starting with 09" required /></label>
+                      <label>Street address<input name="addressLine" value={shippingAddress.addressLine} onChange={(event) => setShippingAddress((address) => ({ ...address, addressLine: event.target.value }))} minLength={5} maxLength={200} pattern=".*[^0-9].*" title="Street address cannot contain only numbers" required /></label>
                       <div className="portal-form-row">
-                        <label>City<input name="city" value={shippingAddress.city} onChange={(event) => setShippingAddress((address) => ({ ...address, city: event.target.value }))} minLength={2} maxLength={80} required /></label>
+                        <label>City<input name="city" value={shippingAddress.city} onChange={(event) => setShippingAddress((address) => ({ ...address, city: event.target.value }))} minLength={2} maxLength={80} pattern=".*[^0-9].*" title="City cannot contain only numbers" required /></label>
                         <label>Region<input name="region" value={shippingAddress.region} onChange={(event) => setShippingAddress((address) => ({ ...address, region: event.target.value }))} minLength={2} maxLength={80} required /></label>
                       </div>
-                      <label>Postal code<input name="postalCode" value={shippingAddress.postalCode} onChange={(event) => setShippingAddress((address) => ({ ...address, postalCode: event.target.value }))} minLength={3} maxLength={12} pattern="(?=.*[A-Za-z0-9])[A-Za-z0-9 -]{3,12}" required /></label>
+                      <label>Postal code<input name="postalCode" inputMode="numeric" value={shippingAddress.postalCode} onChange={(event) => setShippingAddress((address) => ({ ...address, postalCode: event.target.value }))} minLength={4} maxLength={4} pattern="[0-9]{4}" title="Enter a 4-digit postal code" required /></label>
                       </>}
                       <fieldset className="checkout-choice-group">
                         <legend>Payment method</legend>
@@ -1166,11 +1191,16 @@ function App() {
                 window.localStorage.setItem("vellise-token", result.token);
                 window.localStorage.setItem("vellise-user", JSON.stringify(result.user));
                 setCurrentUser(result.user);
+                form.reset();
+                setSignupPassword("");
+                setSignupRole("customer");
+                setAccountMode("login");
+                setAccountOpen(false);
+                setAccountNotice("");
                 if (["seller", "delivery", "admin"].includes(result.user.role)) {
                   setDashboard(result.user.role === "seller" ? "seller" : result.user.role === "delivery" ? "delivery" : "admin");
-                  setAccountOpen(false);
                 } else {
-                  setAccountNotice(accountMode === "login" ? "You're logged in." : "Your account has been created.");
+                  setCustomerTab("orders");
                 }
               } catch (error) {
                 setAccountNotice(error instanceof Error ? error.message : "Account access failed. Please try again.");

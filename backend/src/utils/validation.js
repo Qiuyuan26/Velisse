@@ -61,5 +61,5 @@ export function validStock(value) {
 }
 
 export function validReportReason(value) {
-  return ["fake_account", "unsafe_behavior", "order_issue", "harassment", "other"].includes(value);
+  return ["fake_account", "fake_product", "unsafe_behavior", "order_issue", "harassment", "other"].includes(value);
 }

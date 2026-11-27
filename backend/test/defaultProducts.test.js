@@ -8,7 +8,6 @@ import { defaultProducts } from "../src/defaultProducts.js";
 const categories = new Set([
   "Face",
   "Lips",
-  "Eyes",
   "Eyeshadow",
   "Eyeliner",
   "Mascara",

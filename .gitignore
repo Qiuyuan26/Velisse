@@ -6,6 +6,7 @@ dist/
 build/
 coverage/
 .vite/
+.vercel/
 
 # Seller-uploaded product images are local development data
 backend/uploads/

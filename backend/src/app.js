@@ -7,10 +7,12 @@ import adminRoutes from "./routes/adminRoutes.js";
 import deliveryRoutes from "./routes/deliveryRoutes.js";
 import newsletterRoutes from "./routes/newsletterRoutes.js";
 import messageRoutes from "./routes/messageRoutes.js";
+import privateMessageRoutes from "./routes/privateMessageRoutes.js";
 import orderRoutes from "./routes/orderRoutes.js";
 import profileRoutes from "./routes/profileRoutes.js";
 import reportRoutes from "./routes/reportRoutes.js";
 import productRoutes from "./routes/productRoutes.js";
+import productImageRoutes from "./routes/productImageRoutes.js";
 import sellerRoutes from "./routes/sellerRoutes.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 import { handlePaymongoWebhook } from "./controllers/orderController.js";
@@ -23,7 +25,7 @@ const allowedOrigins = new Set(
     .map((origin) => origin.trim())
     .filter(Boolean),
 );
-const uploadsDirectory = process.env.UPLOADS_DIR
+const legacyUploadsDirectory = process.env.UPLOADS_DIR
   ? resolve(process.env.UPLOADS_DIR)
   : fileURLToPath(new URL("../uploads/", import.meta.url));
 
@@ -31,17 +33,19 @@ app.use(cors({ origin: (origin, callback) => callback(null, !origin || allowedOr
 app.post("/api/webhooks/paymongo", express.raw({ type: "application/json", limit: "100kb" }), asyncHandler(handlePaymongoWebhook));
 app.use(express.json({ limit: "20kb" }));
 app.use("/images", express.static(fileURLToPath(new URL("../../images/", import.meta.url))));
-app.use("/uploads", express.static(uploadsDirectory));
+app.use("/uploads", express.static(legacyUploadsDirectory));
 
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/products", productRoutes);
+app.use("/api/product-images", productImageRoutes);
 app.use("/api/newsletter", newsletterRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/profile", profileRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/messages", messageRoutes);
+app.use("/api/private-messages", privateMessageRoutes);
 app.use("/api/seller", sellerRoutes);
 app.use("/api/delivery", deliveryRoutes);
 app.use(notFound);

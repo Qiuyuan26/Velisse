@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiRequest } from "./api";
 import type { Account, MarketplaceOrder } from "./marketplaceTypes";
 import { MessageCenter } from "./OrderChat";
+import { PrivateMessageCenter } from "./PrivateMessageCenter";
 import { VerificationNotice } from "./VerificationNotice";
 
 type RiderTab = "deliveries" | "done" | "messages";
@@ -194,7 +195,7 @@ export function DeliveryDashboard({ user, onSignOut }: { user: Account; onSignOu
           </article>;
         })}
       </section>}
-      {activeTab === "messages" && <MessageCenter orders={orders} user={user} />}
+      {activeTab === "messages" && <><PrivateMessageCenter user={user} /><MessageCenter orders={orders} user={user} /></>}
     </main>
   );
 }

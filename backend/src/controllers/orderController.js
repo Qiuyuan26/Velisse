@@ -197,14 +197,20 @@ export async function listCustomerOrders(req, res) {
 export async function cancelOrder(req, res) {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: "Invalid order id." });
   const order = await Order.findOneAndUpdate(
-    { _id: req.params.id, customer: req.user.id, status: "placed", paymentStatus: { $ne: "paid" } },
+    {
+      _id: req.params.id,
+      customer: req.user.id,
+      paymentMethod: "cash_on_delivery",
+      paymentStatus: { $ne: "paid" },
+      status: { $in: ["placed", "confirmed", "ready_for_pickup"] },
+    },
     {
       $set: { status: "cancelled" },
       $push: { statusHistory: { status: "cancelled", actor: req.user.id, occurredAt: new Date() } },
     },
     { new: true },
   );
-  if (!order) return res.status(409).json({ message: "Only newly placed orders can be cancelled." });
+  if (!order) return res.status(409).json({ message: "Only cash-on-delivery orders before rider pickup can be cancelled." });
   if (order.paymentStatus !== "paid") await restoreReservedStock(order.items.map((item) => ({ productId: item.product, variantId: item.variantId, quantity: item.quantity })));
   if (order.voucherCode) {
     await User.updateOne({ _id: order.customer }, { $set: { welcomeVoucherUsed: false } });

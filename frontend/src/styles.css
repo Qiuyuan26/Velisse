@@ -132,6 +132,12 @@ button { color: inherit; }
 .main-nav a:hover::after, .main-nav a:focus-visible::after, .main-nav button:hover::after, .main-nav button:focus-visible::after { transform: scaleX(1); }
 .main-nav a:hover, .main-nav button:hover, .site-footer a:hover { color: var(--rose-deep); }
 .header-actions { display: flex; justify-content: flex-end; align-items: center; gap: 17px; }
+.buyer-message-bell-wrap { position: relative; display: inline-flex; align-items: center; }
+.buyer-message-bell { position: relative; display: grid; width: 40px; height: 40px; place-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 50%; color: var(--ink); background: rgba(255,255,255,.82); cursor: pointer; }
+.buyer-message-bell svg { width: 20px; height: 20px; }
+.buyer-message-bell-count { position: absolute; top: -5px; right: -5px; display: grid; min-width: 18px; height: 18px; place-items: center; padding: 0 4px; border: 2px solid #fff; border-radius: 999px; color: #fff; background: var(--rose-deep); font-size: 9px; font-weight: 700; }
+.buyer-message-bell-notice { position: absolute; top: 100%; right: 0; z-index: 20; width: max-content; max-width: 220px; padding: 5px 8px; border-radius: 6px; color: #8d4242; background: #fff; box-shadow: 0 4px 16px rgba(44,23,31,.12); font-size: 9px; }
+.customer-header-actions { display: flex; align-items: center; gap: 10px; }
 .account-button {
   padding: 7px 0;
   border: 0;
@@ -880,6 +886,11 @@ h1, h2, h3, p { margin-top: 0; }
 .portal-tab-nav button:hover, .portal-tab-nav button.active { border-bottom-color: var(--rose-strong); color: var(--rose-deep); }
 .message-center { margin-top: 0; }
 .message-center > p { margin-bottom: 12px; }
+.private-message-center { margin: 0 0 18px; }
+.private-message-center > p { margin-bottom: 12px; }
+.private-message-threads { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 16px; }
+.private-message-threads button.active { border-color: var(--rose-strong); color: var(--rose-deep); background: #fff3f7; }
+.private-message-recipient { margin: 14px 0 10px; font-size: 13px; }
 .message-thread-card { padding: 16px 0; border-top: 1px solid var(--line); }
 .message-thread-card > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .message-thread-card > header > div { display: grid; gap: 5px; }
@@ -887,6 +898,7 @@ h1, h2, h3, p { margin-top: 0; }
 .message-thread-card > header div span { color: var(--muted); font-size: 9px; }
 .message-thread-items { margin: 10px 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
 .portal-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 28px; }
+.customer-header-actions { flex-wrap: wrap; justify-content: flex-end; }
 .portal-header h1 { margin: 0; font: 500 clamp(32px, 5vw, 48px)/1.1 var(--serif); }
 .portal-header .eyebrow { margin-bottom: 8px; }
 .portal-secondary {
@@ -959,15 +971,29 @@ h1, h2, h3, p { margin-top: 0; }
 .seller-content .portal-product { align-items: start; }
 .seller-product-description { align-content: start; }
 .variant-inventory { display: grid; gap: 6px; margin-top: 9px; }
+.variant-inventory-item { display: grid; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
 .variant-stock-form { display: grid; grid-template-columns: 32px minmax(60px,1fr) 65px auto; align-items: center; gap: 6px; }
 .variant-stock-form img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
 .variant-stock-form strong { font-size: 9px; }
 .variant-stock-form input { width: 58px; min-width: 0; padding: 7px 5px; border: 1px solid var(--line); border-radius: 7px; font: inherit; font-size: 10px; }
 .variant-stock-form .portal-secondary { min-height: 32px; padding: 6px 9px; font-size: 9px; }
+.variant-image-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 7px; }
+.variant-image-form label { display: grid; min-width: 0; gap: 4px; color: var(--muted); font-size: 9px; }
+.variant-image-form input { max-width: 100%; min-width: 0; font-size: 9px; }
+.variant-image-form .portal-secondary { min-height: 32px; padding: 6px 9px; font-size: 9px; }
+.seller-product-photo-preview { display: flex; flex-wrap: wrap; gap: 9px; }
+.seller-product-photo-preview > div { display: grid; gap: 4px; }
+.seller-product-photo-preview span { color: var(--muted); font-size: 9px; }
+.seller-content .seller-product-photo-preview img { width: 68px; height: 68px; object-fit: cover; border: 1px solid var(--line); border-radius: 9px; }
+.seller-clear-gallery { display: flex !important; grid-template-columns: auto 1fr; align-items: center; gap: 8px !important; }
+.seller-clear-gallery input { width: 15px; min-height: 15px; height: 15px; margin: 0; accent-color: var(--rose-deep); }
 .verification-banner { display: flex; align-items: flex-start; justify-content: space-between; gap: 22px; margin: 0 0 18px; padding: 16px 18px; border: 1px solid #ecd5a7; border-radius: 12px; background: #fffaf0; }
 .verification-banner strong { font: 500 18px var(--serif); }
 .verification-banner p { margin: 6px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .verification-banner form { display: grid; min-width: min(320px, 50%); gap: 8px; }
+.verification-actions { display: grid; min-width: min(320px, 50%); gap: 8px; }
+.verification-document-viewer { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.document-viewer-notice { max-width: 360px; color: #8d4242; font-size: 10px; line-height: 1.4; }
 .verification-banner form label { display: grid; gap: 6px; color: var(--muted); font-size: 10px; }
 .verification-banner input[type="file"] { max-width: 100%; font: inherit; font-size: 10px; }
 .verification-rejected { border-color: #e6c2c0; background: #fff7f6; }
@@ -976,12 +1002,23 @@ h1, h2, h3, p { margin-top: 0; }
 .report-link { padding: 0; border: 0; color: #8d4242; background: transparent; cursor: pointer; font: inherit; font-size: 10px; text-decoration: underline; }
 .account-report > small { color: #2f7051; font-size: 10px; }
 .order-report-actions { display: flex; flex-wrap: wrap; gap: 20px; margin: 10px 0; }
+.buyer-order-actions { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 12px 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.72); }
+.buyer-order-actions > div > strong { font-size: 10px; }
+.buyer-order-actions .order-report-actions { gap: 16px; margin: 8px 0 0; }
+.buyer-order-actions > small { color: var(--muted); font-size: 10px; }
 .report-form { display: grid; width: min(430px, 100%); gap: 10px; margin-top: 5px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff9fb; }
 .report-form label { display: grid; gap: 5px; color: var(--muted); font-size: 10px; }
-.report-form select, .report-form textarea { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 7px; background: #fff; font: inherit; font-size: 11px; }
+.report-form select, .report-form textarea, .report-form input[type="file"] { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 7px; background: #fff; font: inherit; font-size: 11px; }
 .report-form textarea { min-height: 82px; resize: vertical; }
 .report-form > div { display: flex; justify-content: flex-end; gap: 8px; }
 .admin-workspace { min-height: 100vh; padding: 38px clamp(16px, 5vw, 70px) 70px; background: linear-gradient(135deg, #fff9fb, #fff 52%, #fff3f7); }
+.document-preview-overlay { position: fixed; z-index: 10020; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(37, 24, 31, .68); }
+.document-preview-panel { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; width: min(100%, 1000px); height: min(90vh, 900px); padding: 16px; border-radius: 14px; background: #fff; box-shadow: 0 20px 70px rgba(0,0,0,.24); }
+.document-preview-panel > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.document-preview-panel h2 { min-width: 0; margin: 0; overflow-wrap: anywhere; font: 500 20px var(--serif); }
+.document-preview-content { display: grid; min-height: 0; place-items: center; overflow: auto; border-radius: 8px; background: #f7f3f5; }
+.document-preview-content iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+.document-preview-content img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .admin-header { display: flex; align-items: center; justify-content: space-between; gap: 18px; max-width: 1100px; margin: 0 auto 28px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
 .admin-header h1 { margin: 0; font: 500 clamp(34px, 5vw, 48px)/1.1 var(--serif); }
 .admin-header p:last-child { margin: 8px 0 0; color: var(--muted); font-size: 11px; }
@@ -1003,6 +1040,17 @@ h1, h2, h3, p { margin-top: 0; }
 .admin-review-note, .admin-report-details { color: var(--ink); font-size: 11px; line-height: 1.55; }
 .admin-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .admin-card-actions .button, .admin-card-actions .portal-secondary { min-height: 38px; padding: 9px 14px; border-radius: 999px; font: inherit; font-size: 10px; }
+.admin-card-actions .verification-document-viewer .portal-secondary { min-height: 38px; padding: 9px 14px; border-radius: 999px; font: inherit; font-size: 10px; }
+.admin-investigation { display: grid; gap: 10px; margin: 14px 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff9fb; }
+.admin-investigation > p, .admin-refund-order p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.admin-investigation label, .admin-refund-form label { display: grid; gap: 5px; color: var(--muted); font-size: 10px; }
+.admin-investigation input, .admin-investigation select, .admin-investigation textarea, .admin-refund-form input { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 7px; background: #fff; font: inherit; font-size: 11px; }
+.admin-investigation textarea { min-height: 60px; resize: vertical; }
+.admin-refunds { display: grid; gap: 10px; }
+.admin-refund-order { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.admin-refund-order > strong { color: var(--ink); font-size: 11px; }
+.admin-refund-form { display: grid; gap: 8px; }
+.admin-refund-history { margin: 0; padding-left: 18px; color: var(--muted); font-size: 10px; line-height: 1.5; }
 .admin-reject { color: #8d4242; }
 .admin-note-field { display: grid; gap: 6px; color: var(--muted); font-size: 10px; }
 .admin-note-field textarea { min-height: 64px; padding: 9px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 11px; }
@@ -1054,6 +1102,7 @@ h1, h2, h3, p { margin-top: 0; }
 .portal-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .portal-product-list { display: grid; gap: 10px; margin-top: 14px; }
 .portal-product { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.seller-product-edit-form { grid-column: 1 / -1; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,249,251,.7); }
 .portal-product img { width: 54px; height: 58px; object-fit: cover; border-radius: 8px; background: var(--pink-soft); }
 .portal-product > div { display: grid; gap: 5px; }
 .portal-product strong { font-size: 11px; }
@@ -1062,6 +1111,7 @@ h1, h2, h3, p { margin-top: 0; }
 .stock-form input { width: 66px; padding: 8px 7px; border: 1px solid var(--line); border-radius: 7px; font: inherit; font-size: 11px; }
 .stock-form .portal-secondary { padding: 8px; }
 .seller-product-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.seller-product-edit-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .seller-product-actions .stock-form { gap: 8px; }
 .seller-content .seller-product-actions .portal-secondary { display: inline-flex; align-items: center; justify-content: center; min-width: 78px; min-height: 40px; padding: 8px 12px; border-radius: 999px; white-space: nowrap; }
 .seller-product-actions > .portal-secondary { color: #8d4242; }
@@ -1283,6 +1333,7 @@ h1, h2, h3, p { margin-top: 0; }
   .admin-header { align-items: flex-start; }
   .admin-header .portal-secondary { white-space: nowrap; }
   .admin-two-column { grid-template-columns: 1fr; }
+  .buyer-order-actions { align-items: flex-start; flex-direction: column; }
   .admin-card { padding: 15px; }
 }
 

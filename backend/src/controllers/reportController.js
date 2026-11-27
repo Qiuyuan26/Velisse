@@ -1,8 +1,10 @@
 import mongoose from "mongoose";
 import Order from "../models/Order.js";
 import Report from "../models/Report.js";
+import MediaAsset from "../models/MediaAsset.js";
 import User from "../models/User.js";
 import { exactKeys, validReportReason, validText } from "../utils/validation.js";
+import { saveMediaImage } from "../utils/mediaAssets.js";
 
 export async function createReport(req, res) {
   const body = req.body ?? {};
@@ -26,6 +28,21 @@ export async function createReport(req, res) {
     return res.status(400).json({ message: "Reports must be linked to an order involving that seller or assigned delivery rider." });
   }
 
-  const report = await Report.create({ reporter: req.user.id, subject: subject.id, order: order.id, reason: body.reason, details: body.details.trim() });
+  let evidenceImage = null;
+  if (req.file) evidenceImage = await saveMediaImage(req.file, "report");
+  let report;
+  try {
+    report = await Report.create({
+      reporter: req.user.id,
+      subject: subject.id,
+      order: order.id,
+      reason: body.reason,
+      details: body.details.trim(),
+      evidenceImage: evidenceImage?._id || null,
+    });
+  } catch (error) {
+    if (evidenceImage) await MediaAsset.deleteOne({ _id: evidenceImage._id, purpose: "report" });
+    throw error;
+  }
   return res.status(201).json({ id: report.id, message: "Your report was sent to the Vellise admin team." });
 }

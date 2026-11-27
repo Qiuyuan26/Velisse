@@ -1,7 +1,7 @@
 import { exactKeys, validPrice, validStock, validText } from "./validation.js";
 
-const categories = ["Face", "Lips", "Eyes", "Eyeshadow", "Eyeliner", "Mascara", "Lash Clusters", "Tools"];
-const productFields = ["name", "description", "category", "price", "stock", "imageAlt", "badge", "tone", "variants"];
+const categories = ["Face", "Lips", "Eyeshadow", "Eyeliner", "Mascara", "Lash Clusters", "Tools"];
+const productFields = ["name", "description", "category", "price", "stock", "imageAlt", "badge", "tone", "variants", "clearGalleryImages"];
 
 export function parseProductVariants(value) {
   if (value === undefined || value === "") return [];
@@ -30,6 +30,9 @@ function parseStock(value) {
 export function validateProductInput(body, { creating }) {
   const bodyError = exactKeys(body, productFields, "Product");
   if (bodyError) return bodyError;
+  if (body.clearGalleryImages !== undefined && (creating || body.clearGalleryImages !== "true")) {
+    return "Clear additional product photos using the provided option.";
+  }
 
   const variants = parseProductVariants(body.variants);
   if (body.variants !== undefined && !variants) return "Product shades must be a valid list.";

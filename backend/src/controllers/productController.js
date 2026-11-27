@@ -15,7 +15,7 @@ function exposeProduct(product) {
 
 export async function listProducts(req, res) {
   const queryError = exactKeys(req.query, ["category", "search"], "Query");
-  const categories = ["All", "Face", "Lips", "Eyes", "Eyeshadow", "Eyeliner", "Mascara", "Lash Clusters", "Tools"];
+  const categories = ["All", "Face", "Lips", "Eyeshadow", "Eyeliner", "Mascara", "Lash Clusters", "Tools"];
   if (
     queryError ||
     (req.query.category !== undefined && (typeof req.query.category !== "string" || !categories.includes(req.query.category))) ||

@@ -12,9 +12,15 @@ export async function ensureInitialAdmin() {
   if (!validEmail(email) || !validPassword(password)) {
     throw new Error("Configure a valid ADMIN_EMAIL and an ADMIN_PASSWORD (10-72 characters with uppercase, lowercase, and a number) in backend/.env.");
   }
-  const existing = await User.findOne({ email });
+  const existing = await User.findOne({ email }).select("+password");
   if (existing) {
     if (existing.role !== "admin") throw new Error("ADMIN_EMAIL is already used by a non-admin account. Choose a dedicated admin email.");
+    const passwordMatches = await bcrypt.compare(password, existing.password);
+    if (!passwordMatches) {
+      existing.password = await bcrypt.hash(password, 12);
+      await existing.save();
+      console.log(`Initial admin account synchronized for ${email}.`);
+    }
     return;
   }
   await User.create({

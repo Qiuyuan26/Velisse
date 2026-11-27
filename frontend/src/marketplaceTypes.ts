@@ -1,7 +1,6 @@
 export type Category =
   | "Face"
   | "Lips"
-  | "Eyes"
   | "Eyeshadow"
   | "Eyeliner"
   | "Mascara"
@@ -72,6 +71,7 @@ export type MarketplaceOrder = {
   discountAmount?: number;
   deliveryFee: number;
   total: number;
+  refundedCents?: number;
   estimatedDeliveryAt?: string | null;
   status: string;
   paymentMethod: string;
