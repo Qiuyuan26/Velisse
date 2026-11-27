@@ -74,10 +74,10 @@ The frontend proxies API requests and local product images to the backend on por
 
 ## Deployment configuration
 
-The Vercel deployment uses two projects connected to this repository:
+The Vercel deployment uses two projects deployed from this repository:
 
 1. Create the frontend project with the repository root as its Root Directory. The root `vercel.json` builds `frontend/`, publishes `frontend/dist/`, and copies the checked-in catalog images into the frontend output.
-2. Create the API project with `backend/` as its Root Directory. Vercel detects the Express app in `backend/src/app.js`; MongoDB initialization runs on the first API request and is reused across warm invocations.
+2. Create the API project for `backend/`. The `api/[...path].js` Vercel function forwards API requests to the Express app in `src/app.js`; MongoDB initialization runs on the first API request and is reused across warm invocations.
 3. Set `VITE_API_URL` in the frontend project's Production environment to the API project's public origin (for example, `https://vellise-api.vercel.app`, with no trailing slash). This is a build-time setting. Set `VITE_GOOGLE_MAPS_API_KEY` there if delivery maps are enabled.
 4. Set `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in the API project's Production environment. Set `CLIENT_ORIGIN` to the frontend project's public origin. Multiple allowed frontend origins can be separated with commas. Never upload or commit local `.env` files; add production values through Vercel's environment settings. Vercel supplies `PORT` for local server processes.
 
