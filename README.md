@@ -74,9 +74,16 @@ The frontend proxies API requests and local product images to the backend on por
 
 ## Deployment configuration
 
-The frontend and API can be hosted separately. Build the frontend with `VITE_API_URL` set to the backend's public origin (for example, `https://api.example.com`, with no trailing slash). This is a build-time setting. The backend must set `MONGODB_URI` to a reachable MongoDB database, `JWT_SECRET` to a long private secret, and `CLIENT_ORIGIN` to the frontend's public origin. Multiple allowed frontend origins can be separated with commas. The hosting provider supplies `PORT`.
+The Vercel deployment uses two projects connected to this repository:
 
-The checked-in catalog images are served by the backend from the repository's `images/` directory. Seller product photos and buyer report evidence are stored as image bytes in MongoDB's `media_assets` collection; private identity documents are stored in `verification_documents`. On API startup, legacy product and verification files are migrated to MongoDB, so keep `UPLOADS_DIR` and `PRIVATE_UPLOADS_DIR` available until the migration completes. Missing legacy files are logged and their database references are left unchanged. Copy `frontend/.env.example` to `frontend/.env` for local settings and use `backend/.env.example` as the backend environment template. Never commit real secrets or production connection strings.
+1. Create the frontend project with the repository root as its Root Directory. The root `vercel.json` builds `frontend/`, publishes `frontend/dist/`, and copies the checked-in catalog images into the frontend output.
+2. Create the API project with `backend/` as its Root Directory. Vercel detects the Express app in `backend/src/app.js`; MongoDB initialization runs on the first API request and is reused across warm invocations.
+3. Set `VITE_API_URL` in the frontend project's Production environment to the API project's public origin (for example, `https://vellise-api.vercel.app`, with no trailing slash). This is a build-time setting. Set `VITE_GOOGLE_MAPS_API_KEY` there if delivery maps are enabled.
+4. Set `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in the API project's Production environment. Set `CLIENT_ORIGIN` to the frontend project's public origin. Multiple allowed frontend origins can be separated with commas. Never upload or commit local `.env` files; add production values through Vercel's environment settings. Vercel supplies `PORT` for local server processes.
+
+For other hosts, build the frontend with `VITE_API_URL` set to the backend's public origin. The backend must set `MONGODB_URI` to a reachable MongoDB database, `JWT_SECRET` to a long private secret, and `CLIENT_ORIGIN` to the frontend's public origin.
+
+The frontend build copies the checked-in catalog images from the repository's `images/` directory into its static output. Seller product photos and buyer report evidence are stored as image bytes in MongoDB's `media_assets` collection; private identity documents are stored in `verification_documents`. On backend startup (or its first Vercel API request), legacy product and verification files are migrated to MongoDB, so keep `UPLOADS_DIR` and `PRIVATE_UPLOADS_DIR` available until the migration completes. Missing legacy files are logged and their database references are left unchanged. Copy `frontend/.env.example` to `frontend/.env` for local settings and use `backend/.env.example` as the backend environment template. Never commit real secrets or production connection strings.
 
 Run the backend's focused validation tests with `cd backend` followed by `npm test`.
 

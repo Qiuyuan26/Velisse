@@ -17,6 +17,7 @@ import sellerRoutes from "./routes/sellerRoutes.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 import { handlePaymongoWebhook } from "./controllers/orderController.js";
 import asyncHandler from "./utils/asyncHandler.js";
+import { initializeDatabase } from "./utils/initializeDatabase.js";
 
 const app = express();
 const allowedOrigins = new Set(
@@ -30,6 +31,14 @@ const legacyUploadsDirectory = process.env.UPLOADS_DIR
   : fileURLToPath(new URL("../uploads/", import.meta.url));
 
 app.use(cors({ origin: (origin, callback) => callback(null, !origin || allowedOrigins.has(origin)) }));
+app.use("/api", async (req, res, next) => {
+  try {
+    await initializeDatabase();
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
 app.post("/api/webhooks/paymongo", express.raw({ type: "application/json", limit: "100kb" }), asyncHandler(handlePaymongoWebhook));
 app.use(express.json({ limit: "20kb" }));
 app.use("/images", express.static(fileURLToPath(new URL("../../images/", import.meta.url))));

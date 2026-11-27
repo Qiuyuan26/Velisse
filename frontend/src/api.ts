@@ -7,6 +7,7 @@ export function apiUrl(path: string): string {
 
 export function assetUrl(path: string): string {
   if (!path || /^(?:[a-z]+:)?\/\//i.test(path) || path.startsWith("data:")) return path;
+  if (path.startsWith("/images/")) return path;
   return `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
