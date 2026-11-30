@@ -56,6 +56,24 @@ const lipImageVariants: Record<string, string> = {
 type CategoryFilter = (typeof categories)[number];
 const eyeCategories = ["Eyes", "Eyeshadow", "Eyeliner", "Mascara", "Lash Clusters"];
 const standardDeliveryFee = 50;
+let pendingAuthLink: { type: "verify" | "reset"; token: string } | null = null;
+const emailVerificationRequests = new Map<string, Promise<{ message: string }>>();
+
+function verifyEmailLink(token: string): Promise<{ message: string }> {
+  const existingRequest = emailVerificationRequests.get(token);
+  if (existingRequest) return existingRequest;
+
+  const request = apiRequest<{ message: string }>("/auth/verify-email", {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
+  emailVerificationRequests.set(token, request);
+  request.then(
+    () => emailVerificationRequests.delete(token),
+    () => emailVerificationRequests.delete(token),
+  );
+  return request;
+}
 
 function BagIcon() {
   return (
@@ -367,9 +385,11 @@ function App() {
   const [customerTab, setCustomerTab] = useState<CustomerTab>("orders");
   const [newsletterJoined, setNewsletterJoined] = useState(false);
   const [newsletterNotice, setNewsletterNotice] = useState("");
-  const [accountMode, setAccountMode] = useState<"login" | "signup" | "forgot">("login");
+  const [accountMode, setAccountMode] = useState<"login" | "signup" | "forgot" | "reset">("login");
   const [signupRole, setSignupRole] = useState<"customer" | "seller" | "delivery">("customer");
   const [signupPassword, setSignupPassword] = useState("");
+  const [resetToken, setResetToken] = useState("");
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState("");
   const [heroWordIndex, setHeroWordIndex] = useState(0);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -387,6 +407,45 @@ function App() {
       const query = params.toString();
       window.history.replaceState({}, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
     }
+  }, []);
+  useEffect(() => {
+    let active = true;
+    const params = new URLSearchParams(window.location.search);
+    const verificationToken = params.get("verifyEmail") || (pendingAuthLink?.type === "verify" ? pendingAuthLink.token : null);
+    const passwordToken = params.get("resetPassword") || (pendingAuthLink?.type === "reset" ? pendingAuthLink.token : null);
+    if (!verificationToken && !passwordToken) return () => { active = false; };
+
+    pendingAuthLink = verificationToken
+      ? { type: "verify", token: verificationToken }
+      : { type: "reset", token: passwordToken! };
+    params.delete("verifyEmail");
+    params.delete("resetPassword");
+    const query = params.toString();
+    window.history.replaceState({}, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
+    setAccountOpen(true);
+    setAccountNotice("");
+
+    if (verificationToken) {
+      setAccountMode("login");
+      setAccountBusy(true);
+      setAccountNotice("Verifying your email...");
+      verifyEmailLink(verificationToken)
+        .then((result) => {
+          if (active) setAccountNotice(result.message);
+        })
+        .catch((error: unknown) => {
+          if (active) setAccountNotice(error instanceof Error ? error.message : "Could not verify your email.");
+        })
+        .finally(() => {
+          if (active) setAccountBusy(false);
+        });
+    } else if (passwordToken) {
+      setResetToken(passwordToken);
+      setAccountMode("reset");
+      setAccountNotice("Choose a new password for your account.");
+    }
+
+    return () => { active = false; };
   }, []);
   useEffect(() => {
     if (!detailProduct) return;
@@ -1170,14 +1229,18 @@ function App() {
                 ? "Welcome back."
                 : accountMode === "signup"
                   ? "Join the good stuff."
-                  : "A fresh start."}
+                  : accountMode === "reset"
+                    ? "Choose a new password."
+                    : "A fresh start."}
             </h2>
             <p className="account-intro">
               {accountMode === "login"
                 ? "Log in to pick up where your beauty ritual left off."
                 : accountMode === "signup"
                   ? "Create an account for a little more lovely in your day."
-                  : "Enter the email address linked to your account and we’ll help you get back in."}
+                  : accountMode === "reset"
+                    ? "Choose a new password to secure your account."
+                    : "Enter the email address linked to your account and we’ll send reset instructions if it matches."}
             </p>
             {accountMode !== "forgot" && <div className="account-tabs" aria-label="Choose account action">
               <button
@@ -1185,7 +1248,7 @@ function App() {
                 disabled={accountBusy}
                 className={accountMode === "login" ? "active" : ""}
                 aria-pressed={accountMode === "login"}
-                onClick={() => { setAccountMode("login"); setAccountNotice(""); }}
+                onClick={() => { setAccountMode("login"); setAccountNotice(""); setPendingVerificationEmail(""); }}
               >
                 Log in
               </button>
@@ -1194,35 +1257,68 @@ function App() {
                 disabled={accountBusy}
                 className={accountMode === "signup" ? "active" : ""}
                 aria-pressed={accountMode === "signup"}
-                onClick={() => { setAccountMode("signup"); setAccountNotice(""); }}
+                onClick={() => { setAccountMode("signup"); setAccountNotice(""); setPendingVerificationEmail(""); }}
               >
                 Sign up
               </button>
             </div>}
             <form className="account-form" aria-busy={accountBusy} onSubmit={async (event) => {
               event.preventDefault();
-              if (accountMode === "forgot") {
-                setAccountNotice("Password reset email isn’t set up yet, so no email was sent.");
-                return;
-              }
               const form = event.currentTarget;
               const formData = new FormData(form);
-                const payload = Object.fromEntries(formData.entries());
               setAccountBusy(true);
               setAccountNotice("");
               try {
+                if (accountMode === "forgot") {
+                  const result = await apiRequest<{ message: string }>("/auth/forgot-password", {
+                    method: "POST",
+                    body: JSON.stringify({ email: formData.get("email") }),
+                  });
+                  setAccountNotice(result.message);
+                  return;
+                }
+
+                if (accountMode === "reset") {
+                  const password = String(formData.get("password") || "");
+                  if (password !== formData.get("confirmPassword")) {
+                    setAccountNotice("Your passwords do not match.");
+                    return;
+                  }
+                  const result = await apiRequest<{ message: string }>("/auth/reset-password", {
+                    method: "POST",
+                    body: JSON.stringify({ token: resetToken, password }),
+                  });
+                  form.reset();
+                  setResetToken("");
+                  setAccountMode("login");
+                  setAccountNotice(result.message);
+                  return;
+                }
+
                 const selectedRole = String(formData.get("role") || "customer");
                 const needsDocument = accountMode === "signup" && ["seller", "delivery"].includes(selectedRole);
-                const result = await apiRequest<{ token: string; user: Account }>(`/auth/${accountMode === "login" ? "login" : "register"}`, {
+                const result = await apiRequest<{ token?: string; user?: Account; emailVerificationRequired?: boolean; message?: string }>(`/auth/${accountMode === "login" ? "login" : "register"}`, {
                   method: "POST",
-                  body: needsDocument ? formData : JSON.stringify(payload),
+                  body: needsDocument ? formData : JSON.stringify(Object.fromEntries(formData.entries())),
                 });
+                if (result.emailVerificationRequired) {
+                  const email = String(formData.get("email") || "");
+                  form.reset();
+                  setSignupPassword("");
+                  setSignupRole("customer");
+                  setPendingVerificationEmail(email);
+                  setAccountMode("login");
+                  setAccountNotice(result.message || "Check your email for a verification link before logging in.");
+                  return;
+                }
+                if (!result.token || !result.user) throw new Error("The server did not return a valid account session.");
                 window.localStorage.setItem("vellise-token", result.token);
                 window.localStorage.setItem("vellise-user", JSON.stringify(result.user));
                 setCurrentUser(result.user);
                 form.reset();
                 setSignupPassword("");
                 setSignupRole("customer");
+                setPendingVerificationEmail("");
                 setAccountMode("login");
                 setAccountOpen(false);
                 setAccountNotice("");
@@ -1232,7 +1328,11 @@ function App() {
                   setCustomerTab("orders");
                 }
               } catch (error) {
-                setAccountNotice(error instanceof Error ? error.message : "Account access failed. Please try again.");
+                const message = error instanceof Error ? error.message : "Account access failed. Please try again.";
+                if (accountMode === "login" && message.includes("Verify your email address")) {
+                  setPendingVerificationEmail(String(formData.get("email") || ""));
+                }
+                setAccountNotice(message);
               } finally {
                 setAccountBusy(false);
               }
@@ -1253,11 +1353,11 @@ function App() {
                   </>}
                 </>
               )}
-              <label>
+              {accountMode !== "reset" && <label>
                 Email address
                 <input type="email" name="email" autoComplete="email" placeholder="you@example.com" required />
-              </label>
-              {accountMode !== "forgot" && <label>
+              </label>}
+              {(accountMode === "login" || accountMode === "signup" || accountMode === "reset") && <label>
                 Password
                 <input
                   key={accountMode}
@@ -1273,12 +1373,23 @@ function App() {
                   required
                 />
               </label>}
+              {accountMode === "reset" && <label>
+                Confirm new password
+                <input
+                  type="password"
+                  name="confirmPassword"
+                  autoComplete="new-password"
+                  minLength={10}
+                  maxLength={72}
+                  required
+                />
+              </label>}
               {accountMode === "login" && (
                 <button
                   className="text-button forgot-password"
                   type="button"
                   disabled={accountBusy}
-                  onClick={() => { setAccountMode("forgot"); setAccountNotice(""); }}
+                  onClick={() => { setAccountMode("forgot"); setAccountNotice(""); setPendingVerificationEmail(""); }}
                 >
                   Forgot password?
                 </button>
@@ -1322,9 +1433,33 @@ function App() {
                 </div>
               )}
               <button className="button button-dark account-submit" type="submit" disabled={accountBusy}>
-              {accountBusy ? <><span className="loading-spinner" aria-hidden="true" />{accountMode === "login" ? "Signing in..." : "Creating account..."}</> : <>{accountMode === "forgot" ? "Request a reset link" : accountMode === "login" ? "Log in" : "Create account"}<ArrowUpRightIcon /></>}
+              {accountBusy ? <><span className="loading-spinner" aria-hidden="true" />{accountMode === "login" ? "Signing in..." : accountMode === "signup" ? "Creating account..." : accountMode === "forgot" ? "Sending instructions..." : "Updating password..."}</> : <>{accountMode === "forgot" ? "Send reset instructions" : accountMode === "reset" ? "Reset password" : accountMode === "login" ? "Log in" : "Create account"}<ArrowUpRightIcon /></>}
               </button>
-              {accountMode === "forgot" && (
+              {accountMode === "login" && pendingVerificationEmail && (
+                <button
+                  className="text-button back-to-login"
+                  type="button"
+                  disabled={accountBusy}
+                  onClick={async () => {
+                    setAccountBusy(true);
+                    setAccountNotice("");
+                    try {
+                      const result = await apiRequest<{ message: string }>("/auth/resend-verification", {
+                        method: "POST",
+                        body: JSON.stringify({ email: pendingVerificationEmail }),
+                      });
+                      setAccountNotice(result.message);
+                    } catch (error) {
+                      setAccountNotice(error instanceof Error ? error.message : "Could not resend the verification link.");
+                    } finally {
+                      setAccountBusy(false);
+                    }
+                  }}
+                >
+                  Resend verification email
+                </button>
+              )}
+              {(accountMode === "forgot" || accountMode === "reset") && (
                 <button
                   className="text-button back-to-login"
                   type="button"

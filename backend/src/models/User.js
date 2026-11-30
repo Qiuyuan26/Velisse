@@ -26,6 +26,13 @@ const userSchema = new mongoose.Schema(
     },
     password: { type: String, required: true, select: false },
     role: { type: String, enum: ["customer", "seller", "delivery", "admin"], default: "customer" },
+    emailVerified: { type: Boolean, default: true },
+    emailVerificationTokenHash: { type: String, default: "", select: false },
+    emailVerificationExpiresAt: { type: Date, default: null, select: false },
+    emailVerificationLastSentAt: { type: Date, default: null, select: false },
+    passwordResetTokenHash: { type: String, default: "", select: false },
+    passwordResetExpiresAt: { type: Date, default: null, select: false },
+    passwordResetLastSentAt: { type: Date, default: null, select: false },
     verification: {
       status: { type: String, enum: ["not_required", "pending", "approved", "rejected"], default: "approved" },
       documentId: { type: mongoose.Schema.Types.ObjectId, ref: "VerificationDocument", default: null },

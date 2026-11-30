@@ -29,6 +29,7 @@ async function seed() {
       email: sellerEmail,
       password: await bcrypt.hash(password, 12),
       role: "seller",
+      emailVerified: true,
     });
     if (!process.env.SEED_SELLER_PASSWORD) generatedPassword = password;
   } else if (seller.role !== "seller" || !seller.isActive) {

@@ -28,6 +28,7 @@ export async function ensureInitialAdmin() {
     email,
     password: await bcrypt.hash(password, 12),
     role: "admin",
+    emailVerified: true,
     verification: { status: "not_required" },
   });
   console.log(`Initial admin account configured for ${email}.`);

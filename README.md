@@ -60,7 +60,9 @@ Copy-Item .env.example .env
 npm run dev
 ```
 
-Set `MONGODB_URI` and a private `JWT_SECRET` in `backend/.env`. In another terminal:
+Set `MONGODB_URI` and a private `JWT_SECRET` in `backend/.env`. For production email delivery, also configure a [Resend](https://resend.com) API key as `RESEND_API_KEY`, a verified sender as `EMAIL_FROM`, and the storefront origin as `PUBLIC_APP_URL`.
+
+When running `npm run dev`, if Resend is not configured, the backend prints verification and password-reset links to its terminal for local testing only. This fallback is disabled in production and on Vercel. Set `PUBLIC_APP_URL=http://localhost:5173` locally to generate localhost links. In another terminal:
 
 ```sh
 cd frontend
@@ -79,7 +81,7 @@ The Vercel deployment uses two projects deployed from this repository:
 1. Create the frontend project with the repository root as its Root Directory. The root `vercel.json` builds `frontend/`, publishes `frontend/dist/`, and copies the checked-in catalog images into the frontend output.
 2. Create the API project for `backend/`. The `api/[...path].js` Vercel function forwards API requests to the Express app in `src/app.js`; MongoDB initialization runs on the first API request and is reused across warm invocations.
 3. Set `VITE_API_URL` in the frontend project's Production environment to the API project's public origin (for example, `https://vellise-api.vercel.app`, with no trailing slash). This is a build-time setting. Set `VITE_GOOGLE_MAPS_API_KEY` there if delivery maps are enabled.
-4. Set `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in the API project's Production environment. Set `CLIENT_ORIGIN` to the frontend project's public origin. Multiple allowed frontend origins can be separated with commas. Never upload or commit local `.env` files; add production values through Vercel's environment settings. Vercel supplies `PORT` for local server processes.
+4. Set `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in the API project's Production environment. For email verification and password recovery, also set `RESEND_API_KEY`, `EMAIL_FROM` to a sender verified by Resend, and `PUBLIC_APP_URL` to the frontend project's public origin. Set `CLIENT_ORIGIN` to the frontend project's public origin. Multiple allowed frontend origins can be separated with commas. Never upload or commit local `.env` files; add production values through Vercel's environment settings. Vercel supplies `PORT` for local server processes.
 
 For other hosts, build the frontend with `VITE_API_URL` set to the backend's public origin. The backend must set `MONGODB_URI` to a reachable MongoDB database, `JWT_SECRET` to a long private secret, and `CLIENT_ORIGIN` to the frontend's public origin.
 
@@ -90,6 +92,7 @@ Run the backend's focused validation tests with `cd backend` followed by `npm te
 ### Marketplace features
 
 - Customer, seller, and delivery-person accounts; passwords are hashed and protected routes require a JWT.
+- New accounts must verify their email before logging in. Verification links expire after 24 hours; password reset links expire after 30 minutes and are single-use. Email delivery uses Resend and requires `RESEND_API_KEY`, `EMAIL_FROM`, and `PUBLIC_APP_URL` in the backend environment.
 - Registration validates email and role-specific details; sellers need a store name and delivery riders need a phone number. Sellers and riders submit a JPG, PNG, or PDF identity/business document (10 MB max) and remain pending until admin review. Document files are kept in private storage, outside public uploads. Biometric data is not collected.
 - Sellers upload JPEG/PNG/WebP product images (5 MB each, up to 8 shade images per listing); shade options have their own names and stock. Buyers select the shade from the product card, and the selected shade is saved to the order. Active listings appear in the public storefront and refresh for buyers/guests. Sellers manage stock, confirm orders, assign delivery people, and view sales/inventory analytics.
 - The optional seed command restores the 52 default demo products under the `seller@vellise.local` demo seller.
@@ -106,7 +109,7 @@ Run the backend's focused validation tests with `cd backend` followed by `npm te
 ### API routes
 
 - `GET /api/health`
-- `POST /api/auth/register` (`role`: `customer`, `seller`, or `delivery`; sellers/riders upload `verificationDocument` as multipart form data); `POST /api/auth/login`; `GET /api/auth/verification-document` (seller/rider owner only); `POST /api/auth/verification-document` (resubmit after rejection)
+- `POST /api/auth/register` (`role`: `customer`, `seller`, or `delivery`; sellers/riders upload `verificationDocument` as multipart form data); `POST /api/auth/login`; `POST /api/auth/verify-email`; `POST /api/auth/resend-verification`; `POST /api/auth/forgot-password`; `POST /api/auth/reset-password`; `GET /api/auth/verification-document` (seller/rider owner only); `POST /api/auth/verification-document` (resubmit after rejection)
 - `GET /api/products`, `GET /api/products/:id`, `GET /api/product-images/:id`
 - Customer: `POST /api/orders` (optional `voucherCode`), `GET /api/orders`, `PATCH /api/orders/:id/cancel` (cash-on-delivery only, before rider pickup)
 - Customer: `GET /api/profile`, `PATCH /api/profile/shipping-address`
