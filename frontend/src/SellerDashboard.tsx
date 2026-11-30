@@ -3,15 +3,18 @@ import { apiRequest, assetUrl } from "./api";
 import type { Account, Category, MarketplaceOrder, ProductVariant } from "./marketplaceTypes";
 import { DeliveryProgress } from "./DeliveryProgress";
 import { MessageCenter, OrderChat } from "./OrderChat";
+import { PrivateMessageCenter } from "./PrivateMessageCenter";
 import { VerificationNotice } from "./VerificationNotice";
 
 type SellerProduct = {
   _id: string;
   name: string;
+  description: string;
   category: Category;
   price: number;
   stock: number;
   image: string;
+  images?: string[];
   variants?: ProductVariant[];
 };
 
@@ -28,7 +31,7 @@ type Analytics = {
 type SellerTab = "analytics" | "listing" | "add-product" | "messages" | "delivery-progress";
 type VariantDraft = { id: number; name: string };
 
-const categories: Category[] = ["Face", "Lips", "Eyes", "Eyeshadow", "Eyeliner", "Mascara", "Lash Clusters", "Tools"];
+const categories: Category[] = ["Face", "Lips", "Eyeshadow", "Eyeliner", "Mascara", "Lash Clusters", "Tools"];
 const sellerTabs: Array<{ id: SellerTab; label: string }> = [
   { id: "analytics", label: "Analytics" },
   { id: "listing", label: "Listing" },
@@ -54,6 +57,7 @@ export function SellerDashboard({ user, onSignOut }: { user: Account; onSignOut:
   const [performanceProduct, setPerformanceProduct] = useState("all");
   const [variantsEnabled, setVariantsEnabled] = useState(false);
   const [variantDrafts, setVariantDrafts] = useState<VariantDraft[]>([]);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
 
   const performanceProducts = analytics?.bestSellers ?? [];
   const chartProducts = performanceProduct === "all"
@@ -131,6 +135,28 @@ export function SellerDashboard({ user, onSignOut }: { user: Account; onSignOut:
     }
   }
 
+  async function updateProduct(event: React.FormEvent<HTMLFormElement>, product: SellerProduct) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const image = formData.get("image");
+    if (image instanceof File && image.size === 0) formData.delete("image");
+    setNotice("");
+    setBusy(true);
+    try {
+      await apiRequest<SellerProduct>(`/seller/products/${product._id}`, {
+        method: "PATCH",
+        body: formData,
+      });
+      setEditingProductId(null);
+      await refresh();
+      setNotice(`${product.name} updated.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not update this product.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function updateVariantStock(product: SellerProduct, variant: ProductVariant, stock: number) {
     setNotice("");
     try {
@@ -142,6 +168,25 @@ export function SellerDashboard({ user, onSignOut }: { user: Account; onSignOut:
       setNotice(`${product.name} · ${variant.name} stock updated.`);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not update shade stock.");
+    }
+  }
+
+  async function updateVariantImage(event: React.FormEvent<HTMLFormElement>, product: SellerProduct, variant: ProductVariant) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    setNotice("");
+    setBusy(true);
+    try {
+      await apiRequest<SellerProduct>(`/seller/products/${product._id}/variants/${variant._id}/image`, {
+        method: "PATCH",
+        body: formData,
+      });
+      await refresh();
+      setNotice(`${product.name} · ${variant.name} photo updated.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not update this shade photo.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -277,12 +322,30 @@ export function SellerDashboard({ user, onSignOut }: { user: Account; onSignOut:
                 {products.map((product) => (
                   <article className="portal-product" key={product._id}>
                     <img src={assetUrl(product.image)} alt="" />
-                    <div className="seller-product-description"><strong>{product.name}</strong><span>PHP {product.price.toFixed(2)} · {product.category}</span>{product.variants?.length ? <div className="variant-inventory">{product.variants.map((variant) => <form className="variant-stock-form" key={variant._id} onSubmit={(event) => {
-                      event.preventDefault();
-                      const input = new FormData(event.currentTarget).get("stock");
-                      if (typeof input === "string" && /^\d{1,6}$/.test(input)) void updateVariantStock(product, variant, Number(input));
-                      else setNotice("Shade stock must be a whole number between 0 and 100000.");
-                    }}><img src={assetUrl(variant.image)} alt="" /><strong>{variant.name}</strong><label className="visually-hidden" htmlFor={`stock-${variant._id}`}>Stock for {variant.name}</label><input id={`stock-${variant._id}`} name="stock" type="number" min="0" max="100000" defaultValue={variant.stock} /><button type="submit" className="portal-secondary">Save</button></form>)}</div> : null}</div>
+                    <div className="seller-product-description">
+                      <strong>{product.name}</strong>
+                      <span>PHP {product.price.toFixed(2)} · {product.category}</span>
+                      {product.variants?.length ? <div className="variant-inventory">{product.variants.map((variant) => (
+                        <div className="variant-inventory-item" key={variant._id}>
+                          <form className="variant-stock-form" onSubmit={(event) => {
+                            event.preventDefault();
+                            const input = new FormData(event.currentTarget).get("stock");
+                            if (typeof input === "string" && /^\d{1,6}$/.test(input)) void updateVariantStock(product, variant, Number(input));
+                            else setNotice("Shade stock must be a whole number between 0 and 100000.");
+                          }}>
+                            <img src={assetUrl(variant.image)} alt="" />
+                            <strong>{variant.name}</strong>
+                            <label className="visually-hidden" htmlFor={`stock-${variant._id}`}>Stock for {variant.name}</label>
+                            <input id={`stock-${variant._id}`} name="stock" type="number" min="0" max="100000" defaultValue={variant.stock} />
+                            <button type="submit" className="portal-secondary">Save stock</button>
+                          </form>
+                          <form className="variant-image-form" onSubmit={(event) => void updateVariantImage(event, product, variant)}>
+                            <label>Replace shade photo<input name="image" type="file" accept="image/jpeg,image/png,image/webp" required /></label>
+                            <button type="submit" className="portal-secondary" disabled={busy}>{busy ? "Saving..." : "Save photo"}</button>
+                          </form>
+                        </div>
+                      ))}</div> : null}
+                    </div>
                     <div className="seller-product-actions">
                       {!product.variants?.length && <form className="stock-form" onSubmit={(event) => {
                         event.preventDefault();
@@ -294,8 +357,30 @@ export function SellerDashboard({ user, onSignOut }: { user: Account; onSignOut:
                         <input id={`stock-${product._id}`} name="stock" type="number" min="0" max="100000" defaultValue={product.stock} />
                         <button type="submit" className="portal-secondary">Save</button>
                       </form>}
+                      <button type="button" className="portal-secondary" onClick={() => setEditingProductId(editingProductId === product._id ? null : product._id)}>{editingProductId === product._id ? "Close edit" : "Edit"}</button>
                       <button type="button" className="portal-secondary" onClick={() => void removeProduct(product)}>Remove</button>
                     </div>
+                    {editingProductId === product._id && <form className="portal-form seller-product-edit-form" onSubmit={(event) => void updateProduct(event, product)}>
+                      <label>Product name<input name="name" minLength={2} maxLength={100} defaultValue={product.name} required /></label>
+                      <label>Description<textarea name="description" minLength={5} maxLength={1000} defaultValue={product.description} required /></label>
+                      <div className="portal-form-row">
+                        <label>Category<select name="category" defaultValue={categories.includes(product.category) ? product.category : ""} required><option value="" disabled>Select a category</option>{categories.map((category) => <option key={category}>{category}</option>)}</select></label>
+                        <label>Price (PHP)<input name="price" type="number" min="0.01" max="100000" step="0.01" defaultValue={product.price} required /></label>
+                      </div>
+                      <div className="seller-product-photo-preview">
+                        <div><span>Main photo</span><img src={assetUrl(product.image)} alt="" /></div>
+                        {[...new Set((product.images ?? []).filter((image) => image !== product.image && !product.variants?.some((variant) => variant.image === image)))].map((image) => (
+                          <div key={image}><span>Additional photo</span><img src={assetUrl(image)} alt="" /></div>
+                        ))}
+                      </div>
+                      <label>Replace main photo (optional)<input name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+                      <label>Replace additional photos (optional, selecting photos replaces the current additional photos)<input name="galleryImages" type="file" accept="image/jpeg,image/png,image/webp" multiple /></label>
+                      <label className="seller-clear-gallery"><input name="clearGalleryImages" type="checkbox" value="true" />Remove all additional photos</label>
+                      <div className="seller-product-edit-actions">
+                        <button className="button button-dark" type="submit" disabled={busy}>{busy ? "Saving..." : "Save changes"}</button>
+                        <button className="portal-secondary" type="button" disabled={busy} onClick={() => setEditingProductId(null)}>Cancel</button>
+                      </div>
+                    </form>}
                   </article>
                 ))}
               </div>
@@ -333,7 +418,7 @@ export function SellerDashboard({ user, onSignOut }: { user: Account; onSignOut:
           </section>
         )}
 
-        {activeTab === "messages" && <MessageCenter orders={orders} user={user} />}
+        {activeTab === "messages" && <><PrivateMessageCenter user={user} /><MessageCenter orders={orders} user={user} /></>}
 
         {activeTab === "delivery-progress" && (
           <section className="portal-panel portal-orders">

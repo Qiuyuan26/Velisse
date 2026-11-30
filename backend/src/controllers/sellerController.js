@@ -12,6 +12,15 @@ export async function listSellerProducts(req, res) {
   return res.json(products);
 }
 
+function productImagePaths(product) {
+  return new Set([product.image, ...(product.images || []), ...(product.variants || []).map((variant) => variant.image)].filter(Boolean));
+}
+
+function productGalleryImages(product) {
+  const variantImages = new Set((product.variants || []).map((variant) => variant.image));
+  return (product.images || []).filter((image) => image !== product.image && !variantImages.has(image));
+}
+
 export async function createProduct(req, res) {
   const validationError = validateProductInput(req.body, { creating: true });
   if (validationError) return res.status(400).json({ message: validationError });
@@ -66,19 +75,66 @@ export async function updateProduct(req, res) {
 
   const updates = normalizeProductInput(req.body);
   const imageFile = req.files?.image?.[0];
-  if (product.variants.length && (updates.stock !== undefined || imageFile)) {
+  const galleryFiles = req.files?.galleryImages || [];
+  const clearGalleryImages = updates.clearGalleryImages === "true";
+  delete updates.clearGalleryImages;
+  if (product.variants.length && updates.stock !== undefined) {
     return res.status(400).json({ message: "Update shade stock through its individual shade control." });
   }
-  if (imageFile) updates.image = await saveProductImage(imageFile);
-  const oldImage = product.image;
-  Object.assign(product, updates);
+  const oldImages = productImagePaths(product);
+  const savedImages = [];
+  try {
+    let galleryImages = productGalleryImages(product);
+    if (imageFile) {
+      product.image = await saveProductImage(imageFile);
+      savedImages.push(product.image);
+    }
+    if (galleryFiles.length) {
+      galleryImages = [];
+      for (const file of galleryFiles) {
+        const image = await saveProductImage(file);
+        savedImages.push(image);
+        galleryImages.push(image);
+      }
+    } else if (clearGalleryImages) {
+      galleryImages = [];
+    }
+    Object.assign(product, updates);
+    product.images = [...new Set([product.image, ...galleryImages, ...product.variants.map((variant) => variant.image)])];
+    await product.save();
+  } catch (error) {
+    await Promise.all(savedImages.map((image) => removeProductImage(image)));
+    throw error;
+  }
+  const remainingImages = productImagePaths(product);
+  await Promise.all([...oldImages].filter((image) => !remainingImages.has(image)).map((image) => removeProductImage(image)));
+  return res.json(product);
+}
+
+export async function updateProductVariantImage(req, res) {
+  if (!mongoose.isValidObjectId(req.params.id) || !mongoose.isValidObjectId(req.params.variantId)) {
+    return res.status(400).json({ message: "Invalid product or shade id." });
+  }
+  if (!req.file) return res.status(400).json({ message: "Choose a shade photo." });
+  const product = await Product.findOne({ _id: req.params.id, seller: req.user.id, isActive: true });
+  const variant = product?.variants.id(req.params.variantId);
+  if (!product || !variant) return res.status(404).json({ message: "Product shade not found." });
+
+  const oldImages = productImagePaths(product);
+  const galleryImages = productGalleryImages(product);
+  const oldVariantImage = variant.image;
+  const newImage = await saveProductImage(req.file);
+  variant.image = newImage;
+  if (product.image === oldVariantImage) product.image = newImage;
+  product.images = [...new Set([product.image, ...galleryImages, ...product.variants.map((item) => item.image)])];
   try {
     await product.save();
   } catch (error) {
-    if (updates.image) await removeProductImage(updates.image);
+    await removeProductImage(newImage);
     throw error;
   }
-  if (updates.image) await removeProductImage(oldImage);
+  const remainingImages = productImagePaths(product);
+  await Promise.all([...oldImages].filter((image) => !remainingImages.has(image)).map((image) => removeProductImage(image)));
   return res.json(product);
 }
 

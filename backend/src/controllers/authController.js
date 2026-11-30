@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 import { validateVerificationDocument } from "../middleware/verificationUpload.js";
-import { removeVerificationDocument, saveVerificationDocument } from "../utils/verificationDocuments.js";
+import { readVerificationDocument, removeVerificationDocument, saveVerificationDocument } from "../utils/verificationDocuments.js";
 import { exactKeys, validEmail, validPassword, validPhone, validText } from "../utils/validation.js";
 
 function createToken(userId) {
@@ -66,12 +66,12 @@ export async function register(req, res) {
       storeName: role === "seller" ? storeName.trim() : "",
       phone: role === "delivery" ? phone.trim() : "",
       verification: savedDocument
-        ? { status: "pending", documentPath: savedDocument.path, documentName: savedDocument.name, documentType: savedDocument.type, submittedAt: new Date() }
+        ? { status: "pending", documentId: savedDocument.id, documentName: savedDocument.name, documentType: savedDocument.type, submittedAt: new Date() }
         : { status: "not_required" },
     });
     return res.status(201).json({ token: createToken(user.id), user: publicUser(user) });
   } catch (error) {
-    if (savedDocument) await removeVerificationDocument(savedDocument.path);
+    if (savedDocument) await removeVerificationDocument(savedDocument.id);
     if (error?.code === 11000) return res.status(409).json({ message: "An account with this email already exists." });
     throw error;
   }
@@ -100,15 +100,29 @@ export async function login(req, res) {
   return res.json({ token: createToken(user.id), user: publicUser(user) });
 }
 
+export async function getOwnVerificationDocument(req, res) {
+  const document = await readVerificationDocument(req.user);
+  if (!document) return res.status(404).json({ message: "No verification document is available for this account." });
+  const filename = document.contentType === "application/pdf" ? "verification.pdf" : document.contentType === "image/png" ? "verification.png" : "verification.jpg";
+  res.set({
+    "Content-Type": document.contentType,
+    "Content-Disposition": `inline; filename="${filename}"`,
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+  });
+  return res.send(document.data);
+}
+
 export async function resubmitVerification(req, res) {
   const documentError = validateVerificationDocument(req.file);
   if (documentError) return res.status(400).json({ message: documentError });
   if (!req.user || !["seller", "delivery"].includes(req.user.role)) return res.status(403).json({ message: "Only sellers and delivery riders need identity review." });
   if (req.user.verification?.status !== "rejected") return res.status(409).json({ message: "A new document can only be submitted after a rejection." });
   const nextDocument = await saveVerificationDocument(req.file);
-  const previousDocument = req.user.verification.documentPath;
+  const previousDocument = req.user.verification.documentId || req.user.verification.documentPath;
   req.user.verification.status = "pending";
-  req.user.verification.documentPath = nextDocument.path;
+  req.user.verification.documentId = nextDocument.id;
+  req.user.verification.documentPath = "";
   req.user.verification.documentName = nextDocument.name;
   req.user.verification.documentType = nextDocument.type;
   req.user.verification.submittedAt = new Date();
@@ -117,7 +131,7 @@ export async function resubmitVerification(req, res) {
     await req.user.save();
     await removeVerificationDocument(previousDocument);
   } catch (error) {
-    await removeVerificationDocument(nextDocument.path);
+    await removeVerificationDocument(nextDocument.id);
     throw error;
   }
   return res.json({ verificationStatus: "pending", verificationNote: "" });

@@ -48,6 +48,15 @@ const statusEventSchema = new mongoose.Schema(
   { _id: false },
 );
 
+const refundSchema = new mongoose.Schema({
+  amountCents: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
+  report: { type: mongoose.Schema.Types.ObjectId, ref: "Report", required: true },
+  product: { type: mongoose.Schema.Types.ObjectId, ref: "Product", required: true },
+  recordedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+  recordedAt: { type: Date, required: true, default: Date.now },
+  externalReference: { type: String, default: "", maxlength: 120 },
+});
+
 const orderSchema = new mongoose.Schema(
   {
     customer: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
@@ -64,6 +73,8 @@ const orderSchema = new mongoose.Schema(
     paymentMethod: { type: String, enum: ["cash_on_delivery", "card", "gcash"], default: "cash_on_delivery" },
     paymentStatus: { type: String, enum: ["pending", "paid"], default: "pending" },
     paymentCheckoutSessionId: { type: String, default: "", index: true },
+    refundedCents: { type: Number, default: 0, min: 0 },
+    refunds: { type: [refundSchema], default: [], select: false },
     sellerPayoutAmount: { type: Number, default: 0, min: 0 },
     sellerPayoutStatus: { type: String, enum: ["not_applicable", "pending", "paid"], default: "not_applicable" },
     tracking: {

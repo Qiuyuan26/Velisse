@@ -13,7 +13,8 @@ import {
   validateVoucherCode,
 } from "../src/utils/orderValidation.js";
 import { normalizeProductInput, validateProductInput } from "../src/utils/productValidation.js";
-import { exactKeys, validEmail, validPassword, validPhone, validPrice, validStock } from "../src/utils/validation.js";
+import { exactKeys, validEmail, validPassword, validPhone, validPrice, validReportReason, validStock } from "../src/utils/validation.js";
+import { canAccessOrderMessages } from "../src/controllers/messageController.js";
 
 test("account validation rejects malformed emails and weak passwords", () => {
   assert.equal(validEmail("shopper@example.com"), true);
@@ -49,6 +50,7 @@ test("seller product input rejects unknown fields and invalid numeric strings", 
     stock: "12",
   };
   assert.equal(validateProductInput(validProduct, { creating: true }), "");
+  assert.match(validateProductInput({ ...validProduct, category: "Eyes" }, { creating: true }), /valid product category/);
   assert.deepEqual(normalizeProductInput(validProduct), {
     ...validProduct,
     price: 32.5,
@@ -58,21 +60,29 @@ test("seller product input rejects unknown fields and invalid numeric strings", 
   assert.match(validateProductInput({ ...validProduct, price: "1.999" }, { creating: true }), /Price/);
   assert.match(validateProductInput({ ...validProduct, stock: "-1" }, { creating: true }), /Stock/);
   assert.equal(validateProductInput({ stock: 4 }, { creating: false }), "");
+  assert.equal(validateProductInput({ clearGalleryImages: "true" }, { creating: false }), "");
+  assert.match(validateProductInput({ clearGalleryImages: "false" }, { creating: false }), /Clear additional product photos/);
   assert.match(validateProductInput({ stock: 4.5 }, { creating: false }), /whole number/);
 });
 
 test("delivery addresses require valid contact and postal details with no extra fields", () => {
   const address = {
     name: "Alex Shopper",
-    phone: "+1 (555) 234-5678",
+    phone: "09171234567",
     addressLine: "123 Garden Street",
     city: "Rosewood",
-    region: "California",
-    postalCode: "90210",
+    region: "Metro Manila",
+    postalCode: "1000",
   };
   assert.equal(validateDeliveryAddress(address), "");
-  assert.match(validateDeliveryAddress({ ...address, phone: "call me" }), /phone/);
-  assert.match(validateDeliveryAddress({ ...address, postalCode: "---" }), /postal/);
+  assert.match(validateDeliveryAddress({ ...address, name: "Alex 2 Shopper" }), /Recipient name/);
+  assert.match(validateDeliveryAddress({ ...address, phone: "+639171234567" }), /11-digit/);
+  assert.match(validateDeliveryAddress({ ...address, phone: "0917 123 4567" }), /11-digit/);
+  assert.match(validateDeliveryAddress({ ...address, addressLine: "123456" }), /Street address/);
+  assert.equal(validateDeliveryAddress({ ...address, addressLine: "123 Main Street" }), "");
+  assert.match(validateDeliveryAddress({ ...address, city: "12345" }), /City/);
+  assert.match(validateDeliveryAddress({ ...address, postalCode: "10A0" }), /Postal code/);
+  assert.match(validateDeliveryAddress({ ...address, postalCode: "123" }), /Postal code/);
   assert.match(validateDeliveryAddress({ ...address, isAdmin: true }), /Unexpected/);
 });
 
@@ -125,8 +135,22 @@ test("order chat messages reject blank, oversized, and unexpected input", () => 
   assert.match(validateOrderMessage({ body: "Hello", sender: "another-user" }), /Unexpected/);
 });
 
+test("order chats are limited to the buyer, seller, and assigned rider", () => {
+  const order = { customer: "buyer-id", seller: "seller-id", deliveryAgent: "rider-id" };
+  assert.equal(canAccessOrderMessages(order, { id: "buyer-id", role: "customer" }), true);
+  assert.equal(canAccessOrderMessages(order, { id: "seller-id", role: "seller" }), true);
+  assert.equal(canAccessOrderMessages(order, { id: "rider-id", role: "delivery" }), true);
+  assert.equal(canAccessOrderMessages(order, { id: "admin-id", role: "admin" }), false);
+  assert.equal(canAccessOrderMessages(order, { id: "other-rider", role: "delivery" }), false);
+});
+
 test("strict key validation rejects nulls and arrays", () => {
   assert.match(exactKeys(null, ["email"]), /object/);
   assert.match(exactKeys([], ["email"]), /object/);
   assert.equal(exactKeys({ email: "one@example.com" }, ["email"]), "");
+});
+
+test("report reasons include counterfeit product reports", () => {
+  assert.equal(validReportReason("fake_product"), true);
+  assert.equal(validReportReason("unknown"), false);
 });

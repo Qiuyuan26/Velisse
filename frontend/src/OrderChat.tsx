@@ -72,7 +72,7 @@ export function OrderChat({ orderId, user, order }: { orderId: string; user: Acc
   return (
     <section className="order-chat">
       <button className="portal-secondary" type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-        {open ? "Close conversation" : user.role === "seller" ? "Contact buyer" : user.role === "admin" ? "Open buyer and seller chat" : "Contact seller"}
+        {open ? "Close conversation" : user.role === "seller" ? "Contact buyer" : "Contact seller"}
       </button>
       {open && (
         <div className="order-chat-overlay" role="presentation" onMouseDown={(event) => {
@@ -82,7 +82,7 @@ export function OrderChat({ orderId, user, order }: { orderId: string; user: Acc
           <header className="order-chat-heading">
             <div>
               <strong id={`conversation-title-${orderId}`}>
-                {user.role === "seller" ? `Chat with ${order.customer?.name || "buyer"}` : user.role === "admin" ? `Order chat · ${order.customer?.name || "buyer"} and ${order.seller?.storeName || "seller"}` : `Chat with ${order.seller?.storeName || "seller"}`}
+                {user.role === "seller" ? `Chat with ${order.customer?.name || "buyer"}` : `Chat with ${order.seller?.storeName || "seller"}`}
               </strong>
               <span>Order {orderId.slice(-8).toUpperCase()}</span>
             </div>
@@ -118,13 +118,11 @@ export function MessageCenter({ orders, user }: { orders: MarketplaceOrder[]; us
   return (
     <section className="portal-panel message-center">
       <h2>Messages</h2>
-      <p>{user.role === "admin" ? "Admin messages are shared with the buyer and seller in that order." : "Contact the other person from any of your non-cancelled orders."}</p>
+      <p>Contact the other person from any of your non-cancelled orders.</p>
       {conversations.length === 0 ? (
         <p>Your conversations will appear here for each non-cancelled order.</p>
       ) : conversations.map((order) => {
-        const contactName = user.role === "admin"
-          ? `${order.customer?.name || "Buyer"} · ${order.seller?.storeName || "Seller"}`
-          : user.role === "seller"
+        const contactName = user.role === "seller"
           ? order.customer?.name || "Buyer"
           : order.seller?.storeName || "Seller";
         return (

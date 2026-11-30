@@ -7,7 +7,9 @@ export function VerificationNotice({ user }: { user: Account }) {
   const [note, setNote] = useState(user.verificationNote || "");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  if (status === "approved" || status === "not_required") return null;
+  if (status === "approved" || status === "not_required") {
+    return null;
+  }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = event.currentTarget; setBusy(true); setMessage("");
@@ -24,5 +26,5 @@ export function VerificationNotice({ user }: { user: Account }) {
     finally { setBusy(false); }
   }
 
-  return <section className={`verification-banner verification-${status}`} role="status"><div><strong>{status === "pending" ? "Identity review in progress" : "Document needs another review"}</strong><p>{status === "pending" ? "An admin will check the private document you submitted. Selling or delivery actions are paused until approval." : note || "Please upload a clear identity or business document for another review."}</p>{message && <small>{message}</small>}</div>{status === "rejected" && <form onSubmit={(event) => void submit(event)}><label>Upload a new JPG, PNG, or PDF<input type="file" name="verificationDocument" accept="image/jpeg,image/png,application/pdf" required /></label><button className="portal-secondary" type="submit" disabled={busy}>{busy ? "Uploading..." : "Resubmit document"}</button></form>}</section>;
+  return <section className={`verification-banner verification-${status}`} role="status"><div><strong>{status === "pending" ? "Identity review in progress" : "Document needs another review"}</strong><p>{status === "pending" ? "An admin will check the private document you submitted. Selling or delivery actions are paused until approval." : note || "Please upload a clear identity or business document for another review."}</p>{message && <small>{message}</small>}</div>{status === "rejected" && <div className="verification-actions"><form onSubmit={(event) => void submit(event)}><label>Upload a new JPG, PNG, or PDF<input type="file" name="verificationDocument" accept="image/jpeg,image/png,application/pdf" required /></label><button className="portal-secondary" type="submit" disabled={busy}>{busy ? "Uploading..." : "Resubmit document"}</button></form></div>}</section>;
 }

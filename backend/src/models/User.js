@@ -28,6 +28,7 @@ const userSchema = new mongoose.Schema(
     role: { type: String, enum: ["customer", "seller", "delivery", "admin"], default: "customer" },
     verification: {
       status: { type: String, enum: ["not_required", "pending", "approved", "rejected"], default: "approved" },
+      documentId: { type: mongoose.Schema.Types.ObjectId, ref: "VerificationDocument", default: null },
       documentPath: { type: String, default: "" },
       documentName: { type: String, default: "" },
       documentType: { type: String, default: "" },
